@@ -55,11 +55,27 @@ D:\coding\Iron-Impulse\
 
 - **已改为允许在线发布（2026-12-06 用户明确要求「发布到云端，能在其他设备上玩」）。** 此前的「不做自动部署/不做在线托管」已作废。
 - 发布方式固定：`dist-web/` 作为发布源目录（只放 `index.html`，即主文件副本），静态托管。不要直接把仓库根目录发布出去，根目录有 `preview/`（46MB 截图）和大量 `.bak`。
-- 主文件更新后，必须重新 `cp steel-pulse-factory.html dist-web/index.html` 再发布，避免线上是旧版本。
-- 分享链接：`https://steel-pulse-game.app.workbuddy.host/?sharecode=G3K7QBQHWZ`。链接可能变化时以发布工具返回值为准，不要自行拼接。
+- 分享链接：`https://steel-pulse-game.app.workbuddy.host/?sharecode=G3K7QBQHWZ`。以发布工具返回值为准，不要自行拼接。
 - 发布出去的是**网页版**，不是小程序；不要把链接说成小程序。
 - 存档走浏览器 `localStorage`，**绑定域名与浏览器**：跨设备进度不同步，换设备即新档。这是发布形态的固有限制，不要向用户承诺云存档。
 - 仍不要引入 `localtunnel`、临时隧道等临时方案；要发布就走上面的静态托管。
+
+#### 发布流水线（`tools/publish.js`，2026-12-06 新增）
+
+```bash
+node tools/publish.js                 # 校验 + 同步 dist-web + 提示可发布
+node tools/publish.js --check         # 只校验
+node tools/publish.js --sync          # 校验 + 同步（钩子调用）
+node tools/publish.js --install-hook  # 安装 post-commit 钩子（新克隆必须执行一次）
+node tools/publish.js --force         # 校验失败仍强行同步（最后手段）
+```
+
+- **自动化边界：脚本负责「校验 + 同步」，不负责「发布」。** 真正的上线动作是 WorkBuddy 内置 `sites_deploy`，只在 AI 侧可调，没有命令行入口。因此每次上线仍需 AI 在当前对话中执行。
+- 已装 `post-commit` 钩子：提交里含主文件时自动同步 `dist-web/`，纯文档提交静默跳过。**新克隆仓库后必须跑一次 `--install-hook`**，钩子文件在 `.git/hooks/`，不入库。
+- 校验拒绝同步的场景（线上保持原样、不会推半成品）：主文件有未提交改动、外部链接、HTML 截断、script 不成对、必需符号缺失、调试钩子残留、JS 语法错误、体量异常。
+- **`REQUIRED` 符号表必须随架构重构同步维护**：它查的是「当前版本该在的那一组」，不是历史全集。例：v2.2 把 `spawnClearGate` 重构为 `openBossExit`，拿旧备份当基准会误报。
+- **多进程写同一文件的教训（2026-12-06）**：主文件在 00:51→01:07 之间被另一会话连续改写三次，脚本当时把半成品同步进了 `dist-web/`。已加「未提交改动」守卫：`git status --porcelain` 非空即拒绝同步。发布前永远先确认「这个版本是谁的、有没有提交」。
+
 
 ### 2.3 产品边界
 
