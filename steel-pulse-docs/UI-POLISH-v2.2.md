@@ -89,3 +89,23 @@
 - 标题内容底边：1920 约 914 / 屏底 1160；1280 约 820 / 981；960 约 805 / 902，均无溢出。
 - 浏览器 0 errors；`node --check` 通过。
 - 未复测：真实 1920/1280 物理窗口、触屏、130% 机库滚动。
+
+## HUD 清晰度与字体统一（2026-12-05）
+
+用户反馈菜单/功能界面与游戏 HUD 字体冲突、HUD 发糊。根因是画布固定按 960×540 绘制后被拉伸到窗口，且 HUD 使用了较小、较细的独立字号层级。
+
+- 画布：`fit()` 的渲染倍率改为 `min(4, max(devicePixelRatio, stageScale))`；1920 下 backing store 约 1880×1058，与 CSS 显示尺寸 1:1，HUD 不再二次拉伸。
+- 字体栈：CSS 增加 `--font-ui`，Canvas 增加 `FONT_UI`，两者均为 `"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif`；HUD、PA 横幅、拾取提示与面板共用。
+- 层级：HUD 主标签 700/12px、次要信息 600/10–10.5px、武器名 800/12px、得分 700/22px；设置页主标签 700/14px，1920 下 HUD 约 23.5px、设置约 23px，处于同一视觉层级。
+- 对比：HUD 面板底色 `rgba(5,14,22,.72)`、描边透明度 .34，主标签 `#dff6ff`，与设置卡片一致；武器条 9.5px、右栏状态 11.5px。
+- 验证：浏览器 0 errors；`node --check` 通过；实际画布 `backing 2521×1418 = CSS 2521×1418`，HUD 文字清晰；标题→开始→暂停→设置→机库→恢复全流程通过。
+- 留档截图：`.dumate/hud-new.png`、`pause-new.png`、`settings-new.png`。
+
+## Boss 入场黑屏修复（2026-12-05）
+
+用户反馈标题页点击第 5 关后黑屏。复现确认关卡加载与 Canvas 渲染正常，黑屏来自 `.bossIntro` 的整屏黑色渐变遮罩持续 2.5 秒。
+
+- `.bossIntro` 改为透明背景，`.biMeta` 增加半透明信息卡与左侧橙色描边；游戏画面从入场第一帧起可见。
+- 新增 `hideBossIntro()`，入场支持点击任意处跳过；定时器仍会在 2.5 秒后清理 `.show`。
+- `loadLevel()` 开头调用 `hideBossIntro()`，避免重打/切关残留；末尾调用 `render()` 强制绘制首帧，不再等下一帧 rAF。
+- 复测：点击第 5 关 120ms 后 `bossIntro show`、opacity≈0.834、Canvas HUD 像素已存在；2.8s 后 class 移除，像素仍非黑；`errs=[]`、`node --check` 通过。
