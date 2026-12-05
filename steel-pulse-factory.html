@@ -15,14 +15,14 @@
   #stage{position:relative;width:960px;height:540px;border-radius:12px;overflow:hidden;background:#05090f;
     box-shadow:0 0 0 1px #1b3348,0 24px 70px -18px #000,0 0 120px -40px #2bb8e6}
   canvas{display:block;width:100%;height:100%;cursor:crosshair}
-  .screen{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;
-    justify-content:center;text-align:center;padding:16px;
+  .screen{position:absolute;left:0;top:0;width:var(--screen-w,960px);height:var(--screen-h,540px);z-index:10;display:none;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;padding:16px;transform:scale(var(--ui-stage-scale,1));transform-origin:top left;
     background:radial-gradient(ellipse at 50% 35%,rgba(10,26,42,.86),rgba(3,6,11,.96) 72%);
     backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
   .screen.show{display:flex;animation:fade .24s ease}
   @keyframes fade{from{opacity:0}to{opacity:1}}
   .eyebrow{letter-spacing:7px;font-size:10px;color:#5fb6d4;margin-bottom:6px}
-  h1{margin:0;font-size:clamp(42px,7.2vw,78px);letter-spacing:10px;font-weight:900;line-height:1.05;
+  h1{margin:0;font-size:clamp(52px,6.8vw,66px);letter-spacing:10px;font-weight:900;line-height:1.05;
     color:#a9f4ff;text-shadow:0 0 26px rgba(60,220,255,.55),0 4px 0 #0d2a3a}
   h1 span{color:#ffb347;text-shadow:0 0 24px rgba(255,150,60,.5),0 4px 0 #3a2410}
   h2{margin:0;font-size:20px;letter-spacing:5px;color:#bff3ff;font-weight:800}
@@ -66,57 +66,57 @@
     font-size:14px;color:#9dc4d8;border-bottom:1px solid #1d3a4d;padding-bottom:6px}
   .panelHead h2{font-size:26px;letter-spacing:4px}
   .panelHead b{color:#8fe6ff}
-  .panelHead.sub{padding-bottom:3px;border-bottom-style:dashed;font-size:11px;letter-spacing:1px;color:#89b2c8}
+  .panelHead.sub{padding-bottom:3px;border-bottom-style:dashed;font-size:12.5px;letter-spacing:1px;color:#89b2c8}
   .pt{color:#ffd166}
-  .dock{display:grid;grid-template-columns:280px minmax(300px,.95fr) minmax(300px,1.1fr);gap:12px;flex:1;min-height:0}
+  .dock{display:grid;grid-template-columns:300px minmax(300px,.95fr) minmax(300px,1.1fr);gap:12px;flex:1;min-height:0}
   .dockLeft{display:flex;flex-direction:column;gap:7px;border:1px solid #1f3d52;border-radius:10px;
     background:linear-gradient(180deg,rgba(10,28,42,.84),rgba(5,12,19,.88));padding:8px;min-height:0;align-self:start}
   #dockCanvas{width:100%;height:284px;display:block;border-radius:8px;
     background:radial-gradient(circle at 50% 64%,rgba(40,120,160,.22),rgba(4,10,16,.92) 72%)}
-  .dockPower{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:10.5px;color:#7fa6bd}
-  .dockPower div{display:flex;justify-content:space-between;gap:6px;border-bottom:1px dotted #1c3446;padding-bottom:1px}
+  .dockPower{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px;color:#7fa6bd}
+  .dockPower div{display:flex;justify-content:space-between;gap:6px;border-bottom:1px dotted #1c3446;padding-bottom:2px}
   .dockPower b{color:#8fe6ff;font-variant-numeric:tabular-nums}
   .dockMid,.dockBag{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
   .dockBag{border-left:1px dashed #1f3d52;padding-left:12px}
   .slotRow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .gearSlot{position:relative;border:1px solid #24455c;border-radius:9px;background:rgba(8,20,30,.72);
-    padding:8px 8px 8px 11px;min-height:92px;text-align:left;cursor:pointer;overflow:hidden}
+    padding:9px 9px 9px 12px;min-height:104px;text-align:left;cursor:pointer;overflow:hidden}
   .gearSlot:hover{background:rgba(20,48,66,.85)}
-  .gearSlot small{display:block;color:#5d7f95;font-size:9px;letter-spacing:1px}
-  .gearSlot .nm{font-size:12.5px;font-weight:700;color:#cfeeff;line-height:1.25;margin-top:3px}
-  .gearSlot .st{font-size:10.5px;color:#7fdcba;line-height:1.35;margin-top:2px}
+  .gearSlot small{display:block;color:#5d7f95;font-size:11px;letter-spacing:1px}
+  .gearSlot .nm{font-size:14px;font-weight:700;color:#cfeeff;line-height:1.3;margin-top:3px}
+  .gearSlot .st{font-size:12px;color:#7fdcba;line-height:1.4;margin-top:2px}
   .gearSlot.empty .nm{color:#3f5a6d}
   .gearSlot .bar{position:absolute;left:0;top:0;width:3px;height:100%;background:#2a4a60}
-  .attrList{display:flex;flex-direction:column;gap:3px;overflow:auto;flex:0 0 auto;min-height:0;padding-right:2px}
-  .attrRow{display:grid;grid-template-columns:72px minmax(40px,1fr) 26px 54px 22px;gap:5px;align-items:center;
-    font-size:11px;padding:2px 6px;border-radius:5px;background:rgba(10,26,38,.62);min-height:23px}
+  .attrList{display:flex;flex-direction:column;gap:3px;overflow:auto;flex:1 1 auto;min-height:0;padding-right:2px}
+  .attrRow{display:grid;grid-template-columns:78px minmax(40px,1fr) 30px 60px 24px;gap:5px;align-items:center;
+    font-size:12.5px;padding:2px 7px;border-radius:5px;background:rgba(10,26,38,.62);min-height:26px}
   .attrRow span{color:#9dc4d8;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .attrRow b{color:#bff7ff;text-align:right;font-variant-numeric:tabular-nums}
-  .attrRow em{color:#7fdcba;font-style:normal;font-size:9.5px;text-align:right;white-space:nowrap}
+  .attrRow em{color:#7fdcba;font-style:normal;font-size:11px;text-align:right;white-space:nowrap}
   .attrBar{height:7px;border-radius:4px;background:#10293a;overflow:hidden;border:1px solid #1d4054}
   .attrBar i{display:block;height:100%;background:linear-gradient(90deg,#2c9cff,#7dfaff);border-radius:4px}
-  .attrRow button{font:inherit;font-size:12px;font-weight:800;line-height:1;padding:2px 0;
+  .attrRow button{font:inherit;font-size:13px;font-weight:800;line-height:1;padding:3px 0;
     border-radius:5px;border:1px solid #2c5a72;background:#0d2a3a;color:#8fe6ff;cursor:pointer}
   .attrRow button:disabled{opacity:.3;cursor:not-allowed}
   .invList{display:flex;flex-direction:column;gap:6px;overflow:auto;flex:1;min-height:0;padding-right:2px;align-content:start}
   .inv{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #22405a;
-    border-radius:6px;background:rgba(8,20,30,.66);padding:6px 8px;cursor:pointer;font-size:10.5px;text-align:left}
+    border-radius:6px;background:rgba(8,20,30,.66);padding:8px 10px;cursor:pointer;font-size:12px;text-align:left}
   .inv:hover{background:rgba(20,48,66,.85)}
   .invMain{flex:1;min-width:0}
-  .inv .nm{color:#cfeeff;font-weight:700;font-size:12.5px}
-  .inv .st{color:#7fdcba;font-size:10.5px;line-height:1.4}
-  .sellBtn{flex:0 0 auto;font:inherit;font-size:10.5px;font-weight:700;padding:4px 6px;border-radius:5px;
+  .inv .nm{color:#cfeeff;font-weight:700;font-size:14px}
+  .inv .st{color:#7fdcba;font-size:12px;line-height:1.45}
+  .sellBtn{flex:0 0 auto;font:inherit;font-size:11.5px;font-weight:700;padding:5px 7px;border-radius:5px;
     border:1px solid #5a3f22;background:#2a1b0d;color:#ffcf7a;cursor:pointer;white-space:nowrap}
   .sellBtn:hover{background:#3d2710}
   .bagTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-  .miniBtn{font:inherit;font-size:9.5px;padding:3px 7px;border-radius:5px;border:1px solid #2c5a72;
+  .miniBtn{font:inherit;font-size:11px;padding:4px 8px;border-radius:5px;border:1px solid #2c5a72;
     background:#0d2a3a;color:#8fe6ff;cursor:pointer}
   .miniBtn:hover{background:#14354c}
   .rar1{color:#eaf4ff} .rar2{color:#6fb7ff} .rar3{color:#c58bff} .rar4{color:#ffd166} .rar5{color:#ff6b6b}
   @media(max-width:980px){
-    .dock{grid-template-columns:240px 1fr}
+    .dock{grid-template-columns:260px 1fr}
     .dockBag{grid-column:1/-1;border-left:0;border-top:1px dashed #1f3d52;padding-left:0;max-height:240px;padding-top:8px}
-    #dockCanvas{height:230px}
+    #dockCanvas{height:240px}
   }
 
   #titleScreen .keys{display:none}
@@ -124,7 +124,7 @@
     filter:drop-shadow(0 0 28px rgba(60,220,255,.35));opacity:.95}
   .titleMascot svg{width:100%;height:auto;display:block}
   @media(max-width:760px){.titleMascot{display:none}}
-  #titleScreen h1{font-size:clamp(44px,7.6vw,84px)}
+  #titleScreen h1{font-size:clamp(52px,6.8vw,66px)}
   #titleScreen .tagline{font-size:15px}
   #titleScreen .btn{font-size:15px;padding:11px 26px}
   #startBtn{font-size:18px;padding:14px 40px;letter-spacing:4px}
@@ -133,6 +133,35 @@
   .shopItem .nm{font-size:17px;line-height:1.3}
   .shopItem .st{font-size:12px;line-height:1.5}
   .settingsWrap{max-width:900px}
+  /* ---------- 角色档案 ---------- */
+  .codexWrap{max-width:1200px}
+  .codexBody{display:grid;grid-template-columns:220px minmax(0,1fr) 270px;gap:10px;flex:1;min-height:0}
+  .codexList{display:flex;flex-direction:column;gap:4px;overflow:auto;padding-right:4px;min-height:0}
+  .codexGroup{font-size:10.5px;letter-spacing:2px;color:#5d7f95;margin:5px 2px 1px;text-align:left}
+  .codexItem{font:inherit;text-align:left;border:1px solid #1f3d52;border-radius:7px;
+    background:rgba(8,20,30,.7);padding:6px 9px;cursor:pointer;color:#9dc4d8;
+    display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .codexItem:hover{background:rgba(20,48,66,.85)}
+  .codexItem.on{border-color:#8fe6ff;background:rgba(20,60,80,.9);
+    box-shadow:0 0 14px -5px #43e2ff;color:#dff6ff}
+  .codexItem b{font-size:13px;color:#cfeeff;letter-spacing:1px}
+  .codexItem small{font-size:9px;letter-spacing:1px;color:#5d7f95}
+  .codexItem.on small{color:#9ffcff}
+  .codexStage{border:1px solid #1f3d52;border-radius:10px;min-height:0;overflow:hidden;
+    background:linear-gradient(180deg,rgba(10,28,42,.8),rgba(5,12,19,.92));padding:6px}
+  #codexCanvas{width:100%;height:100%;display:block;border-radius:8px}
+  .codexInfo{display:flex;flex-direction:column;gap:7px;border-left:1px dashed #1f3d52;
+    padding-left:12px;min-height:0;overflow:auto}
+  .codexInfo h3{font-size:21px;letter-spacing:3px;color:#bff3ff;text-align:left;margin:0}
+  .codexInfo .en{font-size:10px;letter-spacing:3px;color:#5fb6d4;text-align:left}
+  .codexInfo .tags{display:flex;gap:5px;flex-wrap:wrap}
+  .codexTag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:4px;
+    border:1px solid #2a6c88;color:#9ffcff;background:#0f2a3a;letter-spacing:1px}
+  .codexDesc{font-size:12px;line-height:1.7;color:#9dc4d8;text-align:left}
+  .codexKv{font-size:11.5px;line-height:1.7;color:#7fa6bd;text-align:left;
+    border-top:1px dotted #1c3446;padding-top:7px;margin-top:2px}
+  .codexKv b{color:#8fe6ff}
+  .codexKv i{color:#ffd166;font-style:normal}
   .settingsCol{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;flex:1;padding-right:4px}
   .setRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;
     border:1px solid #1f3d52;border-radius:7px;background:rgba(8,20,30,.72);font-size:13px;color:#bfe9ff}
@@ -151,16 +180,50 @@
   @keyframes pulse{50%{opacity:.45}}
   .panelWrap{zoom:var(--ui-scale,1)}
 
-  .wchips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-  .wchip{border:1px solid #24455c;border-radius:7px;background:rgba(8,20,30,.7);padding:6px 7px;
-    cursor:pointer;text-align:left;font-size:11px;transition:.12s}
+  .wchips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+  .wchip{border:1px solid #24455c;border-radius:9px;background:rgba(8,20,30,.7);padding:9px 11px;
+    cursor:pointer;text-align:left;font-size:13px;transition:.12s}
   .wchip:hover{background:rgba(20,48,66,.85)}
-  .wchip.sel{border-color:#8fe6ff;box-shadow:0 0 14px -4px #43e2ff;background:rgba(20,60,80,.9)}
-  .wchip .nm{color:#cfeeff;font-weight:800}
-  .wchip .st{color:#7fa6bd;font-size:9.5px;margin-top:2px;line-height:1.35}
-  .preview{border:1px dashed #2c5a72;border-radius:8px;padding:8px 10px;font-size:11.5px;
-    color:#9dc4d8;text-align:left;min-height:58px;background:rgba(6,16,24,.6)}
+  .wchip.sel{border-color:#8fe6ff;box-shadow:0 0 16px -4px #43e2ff;background:rgba(20,60,80,.9)}
+  .wchip .nm{color:#cfeeff;font-weight:800;font-size:14px;line-height:1.35}
+  .wchip .st{color:#7fa6bd;font-size:12px;margin-top:3px;line-height:1.45}
+  .preview{border:1px dashed #2c5a72;border-radius:8px;padding:10px 12px;font-size:13px;
+    color:#9dc4d8;text-align:left;min-height:96px;background:rgba(6,16,24,.6);line-height:1.55}
   .preview b{color:#ffd166}
+  .fusionWrap{max-width:1200px}
+  .fusionBody{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,390px);gap:12px;flex:1;min-height:0}
+  .fusionLeft{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  #fusionList{flex:1;min-height:0;overflow:auto;padding-right:4px}
+  .fusionRight{display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;border-left:1px dashed #1f3d52;padding-left:12px;padding-right:4px}
+  .fusionPreview{min-height:150px}
+  .fusionPreview.fxOn{border-style:solid}
+  .fusionActions{justify-content:flex-start;gap:8px}
+  #fusionScreen .btn{font-size:14px;padding:11px 24px}
+  .evoBox{min-height:108px}
+  .fxCard{position:relative;border:1px solid #2a6c88;border-radius:10px;padding:14px 16px 13px;
+    overflow:hidden;text-align:left;background:rgba(8,24,34,.82);
+    animation:fxPop .42s cubic-bezier(.18,1.3,.36,1) both}
+  .fxCard::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    box-shadow:inset 0 0 44px rgba(120,240,255,.18);animation:fxFlash .8s ease-out both}
+  .fxCard.ok{border-color:#3fb98a;box-shadow:0 0 28px -8px #3fb98a;background:linear-gradient(180deg,rgba(12,44,34,.9),rgba(5,18,15,.92))}
+  .fxCard.ok .fxTag{color:#a8ffd2}
+  .fxCard.gold{border-color:#ffd166;box-shadow:0 0 30px -8px #ffd166;background:linear-gradient(180deg,rgba(48,38,12,.9),rgba(20,15,5,.94))}
+  .fxCard.gold .fxTag{color:#ffe6a8}
+  .fxCard.bad{border-color:#ff7a5c;box-shadow:0 0 26px -9px #ff7a5c;background:linear-gradient(180deg,rgba(46,24,18,.9),rgba(20,9,7,.94));
+    animation:fxPop .3s cubic-bezier(.18,1.3,.36,1) both,fxShake .42s .12s}
+  .fxCard.bad .fxTag{color:#ffb3a0}
+  .fxTag{font-size:11px;letter-spacing:3px;font-weight:800;margin-bottom:5px}
+  .fxName{font-size:22px;font-weight:900;line-height:1.2;letter-spacing:1px}
+  .fxStats{font-size:12px;color:#9dc4d8;margin-top:7px;line-height:1.55}
+  .fxMods{margin-top:8px}
+  .fxHint{font-size:11px;color:#6e99b2;margin-top:9px}
+  .fxSpark{position:absolute;left:50%;top:50%;width:3px;height:3px;border-radius:50%;background:#9ffcff;
+    box-shadow:0 0 8px #9ffcff;pointer-events:none;animation:fxSpark .85s ease-out forwards}
+  @keyframes fxPop{from{opacity:0;transform:scale(.84) translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes fxFlash{from{opacity:.9}to{opacity:0}}
+  @keyframes fxShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+  @keyframes fxSpark{from{opacity:1;transform:translate(-50%,-50%) scale(1)}
+    to{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.25)}}
   .modtag{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:4px;background:#123244;
     border:1px solid #2a6c88;color:#9ffcff;font-size:10px}
   .saveRow{display:grid;grid-template-columns:90px 1fr auto auto auto;gap:8px;align-items:center;
@@ -254,6 +317,7 @@
       <button class="btn" id="startBtn">开始任务</button>
       <button class="btn ghost" id="titleLoadBtn">读取存档</button>
       <button class="btn ghost" id="statsBtn">统计与成就</button>
+      <button class="btn ghost" id="codexBtn">角色档案</button>
       <button class="btn ghost" id="settingsBtn">设置</button>
     </div>
     <div class="row" id="diffRow">
@@ -274,6 +338,7 @@
       <button class="btn ghost" id="pauseCharBtn">机库 · 改造装备</button>
       <button class="btn ghost" id="pauseFusionBtn">武器合成</button>
       <button class="btn ghost" id="pauseSaveBtn">存档</button>
+      <button class="btn ghost" id="pauseCodexBtn">角色档案</button>
       <button class="btn ghost" id="pauseSettingsBtn">设置</button>
       <button class="btn ghost" id="pauseRestartBtn">重打本关</button>
       <button class="btn ghost" id="pauseQuitBtn">返回标题</button>
@@ -312,14 +377,22 @@
   </div>
 
   <div class="screen panelScreen" id="fusionScreen">
-    <div class="panelWrap"><div class="panelHead"><h2>武器合成台</h2><span id="fusionHint">选择两把武器融合</span></div>
-      <div id="fusionList" class="wchips"></div>
-      <div id="fusionPreview" class="preview"></div>
-      <div class="row"><button class="btn" id="fusionDoBtn" disabled>合成</button>
-        <button class="btn ghost" id="fusionClearBtn">清空选择</button></div>
-      <div class="panelHead sub"><span>武器进化</span><span id="evoCost">—</span></div>
-      <div id="evoBox" class="preview"></div>
-      <div class="row"><button class="btn ghost" id="evoBtn" disabled>进化当前武器</button></div></div>
+    <div class="panelWrap fusionWrap">
+      <div class="panelHead"><h2>武器合成台</h2><span id="fusionHint">选择两把武器融合</span></div>
+      <div class="fusionBody">
+        <div class="fusionLeft">
+          <div id="fusionList" class="wchips"></div>
+        </div>
+        <div class="fusionRight">
+          <div id="fusionPreview" class="preview fusionPreview" aria-live="polite"></div>
+          <div class="row fusionActions"><button class="btn" id="fusionDoBtn" disabled>合成</button>
+            <button class="btn ghost" id="fusionClearBtn">清空选择</button></div>
+          <div class="panelHead sub"><span>武器进化</span><span id="evoCost">—</span></div>
+          <div id="evoBox" class="preview evoBox"></div>
+          <div class="row fusionActions"><button class="btn ghost" id="evoBtn" disabled>进化当前武器</button></div>
+        </div>
+      </div>
+    </div>
     <div class="row" style="margin-top:8px"><button class="btn ghost" id="fusionBack">返回</button></div>
   </div>
 
@@ -344,6 +417,18 @@
       <div class="panelHead sub"><span>成就墙</span><span id="achCount">—</span></div>
       <div id="achBody" class="scrollArea"></div>
       <div class="row"><button class="btn ghost" id="statsBack">返回</button></div>
+    </div>
+  </div>
+
+  <div class="screen panelScreen" id="codexScreen">
+    <div class="panelWrap codexWrap">
+      <div class="panelHead"><h2>角色档案</h2><span id="codexCount">单位档案</span></div>
+      <div class="codexBody">
+        <div class="codexList" id="codexList"></div>
+        <div class="codexStage"><canvas id="codexCanvas" width="840" height="680"></canvas></div>
+        <div class="codexInfo" id="codexInfo"></div>
+      </div>
+      <div class="row"><button class="btn ghost" id="codexBack">返回</button></div>
     </div>
   </div>
 
@@ -422,8 +507,13 @@ var W = 960, H = 540, GY = 480;
 var dpr = 1;
 function fit(){
   var s = Math.max(0.42, Math.min((window.innerWidth-22)/W, (window.innerHeight-22)/H));
+  var uiS = s >= 1 ? Math.max(1, s*0.84) : s;
   stageEl.style.width = Math.round(W*s)+'px';
   stageEl.style.height = Math.round(H*s)+'px';
+  stageEl.style.setProperty('--stage-scale', String(s));
+  stageEl.style.setProperty('--ui-stage-scale', String(uiS));
+  stageEl.style.setProperty('--screen-w', String(W*s/uiS)+'px');
+  stageEl.style.setProperty('--screen-h', String(H*s/uiS)+'px');
   dpr = Math.min(window.devicePixelRatio||1, 2);
   canvas.width = Math.round(W*dpr);
   canvas.height = Math.round(H*dpr);
@@ -1262,7 +1352,7 @@ var score=0, kills=0, energyCollected=0, levelDamage=0, combo=0, comboT=0, maxCo
 var toastText='', toastT=0, uidSeq=0, quickGear=null, quickGearT=0;
 
 var screens = {title:'titleScreen',pause:'pauseScreen',clear:'clearScreen',over:'overScreen',
-  victory:'victoryScreen',char:'charScreen',fusion:'fusionScreen',save:'saveScreen',shop:'shopScreen',stats:'statsScreen',settings:'settingsScreen'};
+  victory:'victoryScreen',char:'charScreen',fusion:'fusionScreen',save:'saveScreen',shop:'shopScreen',stats:'statsScreen',settings:'settingsScreen',codex:'codexScreen'};
 function showScreen(name){
   for(var k in screens){
     if(!Object.prototype.hasOwnProperty.call(screens,k)) continue;
@@ -3292,6 +3382,176 @@ function renderStats(){
       '<div class="d">' + a.d + '</div></div>';
   }).join('');
 }
+
+/* ---------- 角色档案：直接用 Canvas 复用实机绘制 ---------- */
+var codexIndex = 0;
+var CODEX = [
+  {id:'bolt7', n:'BOLT-7', en:'BOLT-7 · PLAYER UNIT', g:'主角', tag:'玩家机体', w:26, h:38, s:7, anchor:'center',
+   desc:'被遗弃在废弃工厂深处的轻型战斗机器人。机体不算强，但能源核心足以支撑一次完整的突围。',
+   kv:'生命 <b>100</b> · 二段跳 · 自动瞄准最近目标<br>初始武器 <i>脉冲枪 / 散射器 / 电磁炮</i>'},
+  {id:'sentry', n:'哨兵', en:'SENTRY', g:'敌人', tag:'地面 · 多足', w:34, h:26, s:7, anchor:'center',
+   desc:'工厂里最常见的巡逻单位，三条细长的机械腿让它在废料堆上也能快速爬行，通常成群出现。',
+   kv:'基础生命 <b>3</b> · 接触伤害 <b>15</b><br>应对：两枪点掉，别让它贴住你'},
+  {id:'drone', n:'无人机', en:'DRONE', tag:'空中 · 点射', g:'敌人', w:32, h:24, s:7, anchor:'center',
+   desc:'悬浮在空中的轻型侦察机，靠两片旋翼维持高度，会停在玩家头顶附近慢慢点射。',
+   kv:'基础生命 <b>2</b> · 点射伤害 <b>12</b><br>应对：跳起来打，子弹慢，容易躲'},
+  {id:'turret', n:'炮台', en:'TURRET', tag:'固定 · 预判', g:'敌人', w:36, h:36, s:6.4, anchor:'bottom',
+   desc:'固定在地面的自动炮台，三角底座保证射击稳定，炮管会预判移动方向后开火。',
+   kv:'基础生命 <b>5</b> · 预判伤害 <b>14</b><br>应对：有掩体就卡视野，不要站桩'},
+  {id:'bomber', n:'自爆机', en:'BOMBER', tag:'地面 · 自爆', g:'敌人', w:30, h:26, s:7, anchor:'center',
+   desc:'球形自爆单位，核心持续过载发红，靠近后会直接引爆，爆炸范围比看上去更大。',
+   kv:'基础生命 <b>2</b> · 自爆伤害 <b>18</b><br>应对：看到红闪立刻拉开，或远程点掉'},
+  {id:'shield', n:'护盾兵', en:'SHIELD', tag:'地面 · 正面免疫', g:'敌人', w:36, h:42, s:6.4, anchor:'center',
+   desc:'扛着能量盾的重装守卫，正面几乎免疫子弹，转身缓慢，是绕后与爆炸武器的练手对象。',
+   kv:'基础生命 <b>7</b> · 接触伤害 <b>16</b><br>应对：绕后、跳过头顶，或用爆炸 / 火焰'},
+  {id:'gunship', n:'炮艇', en:'GUNSHIP', tag:'空中 · 三连发', g:'敌人', w:64, h:34, s:6, anchor:'center',
+   desc:'宽体武装飞行器，两侧旋翼提供升力，机首双炮会打出三连发压制地面。',
+   kv:'基础生命 <b>9</b> · 三连伤害 <b>13</b><br>应对：横向移动躲连发，优先集火'},
+  {id:'sniper', n:'狙击机', en:'SNIPER', tag:'地面 · 蓄力', g:'敌人', w:32, h:46, s:6.4, anchor:'center',
+   desc:'瘦高的双足狙击机甲，蓄力时会拉出一条瞄准线，命中伤害是所有普通单位里最高的。',
+   kv:'基础生命 <b>6</b> · 蓄力伤害 <b>22</b><br>应对：瞄准线出现时侧移，别原地不动'},
+  {id:'spitter', n:'酸液虫', en:'SPITTER', tag:'地面 · 抛射', g:'敌人', w:36, h:30, s:6.4, anchor:'center',
+   desc:'绿色酸液甲虫，背部的酸液囊持续发亮，会把酸液抛到玩家脚下，落点有地面提示。',
+   kv:'基础生命 <b>5</b> · 抛射伤害 <b>16</b><br>应对：看落点提示，别站在原地'},
+  {id:'orbiter', n:'环绕机', en:'ORBITER', tag:'空中 · 绕圈', g:'敌人', w:26, h:26, s:7.6, anchor:'center',
+   desc:'紫色核心的环形攻击机，会绕着玩家转圈点射，环形轨道让它的轮廓很难被忽略。',
+   kv:'基础生命 <b>4</b> · 点射伤害 <b>12</b><br>应对：用散射器或环形弹幕武器'},
+  {id:'boss-press', boss:'press', n:'TITAN-PRESS', en:'TITAN-PRESS · 破碎机', g:'Boss', tag:'第 5 关', w:150, h:172, s:2.5, anchor:'bottom',
+   desc:'巨型履带式工业破碎机，液压冲压头是它最危险的部位。体型大、移动慢，侧后方是最安全的输出位。',
+   kv:'基础生命 <b>90 × 3.0</b><br>扇形三连弹幕 · 召唤哨兵 · 砸地冲击波（跳起来躲）'},
+  {id:'boss-core', boss:'core', n:'FORGE-CORE', en:'FORGE-CORE · 核心熔炉', g:'Boss', tag:'第 10 关', w:148, h:168, s:2.4, anchor:'center',
+   desc:'悬浮在熔炉车间的巨型核心，外圈装甲不断旋转，环形弹幕会留出缺口，半血后节奏明显加快。',
+   kv:'基础生命 <b>150 × 3.0</b><br>扇形 + 环形弹幕 · 召唤无人机 · 冲击波'},
+  {id:'boss-hive', boss:'hive', n:'THE HIVE', en:'THE HIVE · 蜂巢母体', g:'Boss', tag:'第 15 关', w:150, h:140, s:2.4, anchor:'center',
+   desc:'悬浮的蜂巢状母体，六边形巢体里储存着酸液与卵囊，本体悬空，近战武器够不到。',
+   kv:'基础生命 <b>190 × 3.0</b><br>酸液抛射 · 召唤炮艇 · 二阶段环形弹幕'},
+  {id:'boss-warden', boss:'warden', n:'THE WARDEN', en:'THE WARDEN · 熔炉守卫者', g:'Boss', tag:'第 20 关', w:170, h:190, s:2.2, anchor:'bottom',
+   desc:'熔炉王座的最终守卫，多层重甲与肩部导弹舱构成完整火力体系，是一场消耗战。',
+   kv:'基础生命 <b>300 × 3.0</b><br>追踪导弹 · 蓄力贯穿光束（红线预警） · 召唤护盾兵'}
+];
+
+function codexEntry(){
+  var i = Math.max(0, Math.min(codexIndex, CODEX.length - 1));
+  return CODEX[i];
+}
+
+function codexEnemy(it){
+  var e = {type:it.id, x:-it.w/2, y:-it.h/2, w:it.w, h:it.h, flash:0, hp:1, maxHp:1,
+    t:tick*0.7, anim:tick*0.09, aim:-0.45, dir:1, charge:0, elite:false};
+  if(it.anchor === 'bottom'){ e.y = -it.h; }
+  if(it.id === 'sentry'){ e.anim = tick*0.1; }
+  return e;
+}
+
+function codexBoss(it){
+  var b = {type:it.boss, x:-it.w/2, y:0, w:it.w, h:it.h, flash:0, dead:false,
+    press:0, anim:tick*0.06, t:0};
+  if(it.anchor === 'bottom') b.y = -it.h;
+  else if(it.boss === 'hive') b.y = -it.h*0.46;
+  else b.y = -it.h/2;
+  if(it.boss === 'press') b.press = Math.sin(tick*0.05)*5;
+  return b;
+}
+
+function drawCodexFigure(){
+  var cv = document.getElementById('codexCanvas');
+  if(!cv || !cv.getContext) return;
+  var c2 = cv.getContext('2d'), CW = cv.width, CH = cv.height;
+  c2.setTransform(1,0,0,1,0,0);
+  c2.clearRect(0,0,CW,CH);
+
+  var bg = c2.createRadialGradient(CW/2, CH*0.52, 20, CW/2, CH*0.52, CW*0.62);
+  bg.addColorStop(0,'rgba(36,120,160,0.24)');
+  bg.addColorStop(1,'rgba(4,10,16,0)');
+  c2.fillStyle = bg; c2.fillRect(0,0,CW,CH);
+  c2.strokeStyle = 'rgba(80,180,220,0.09)'; c2.lineWidth = 1;
+  for(var gx=0; gx<CW; gx+=32){ c2.beginPath(); c2.moveTo(gx,0); c2.lineTo(gx,CH); c2.stroke(); }
+  for(var gy=0; gy<CH; gy+=32){ c2.beginPath(); c2.moveTo(0,gy); c2.lineTo(CW,gy); c2.stroke(); }
+  c2.strokeStyle = 'rgba(90,220,255,0.28)'; c2.lineWidth = 2.5;
+  c2.beginPath(); c2.ellipse(CW/2, CH*0.88, CW*0.25, CH*0.045, 0, 0, TAU); c2.stroke();
+  c2.strokeStyle = 'rgba(90,220,255,0.12)'; c2.lineWidth = 1;
+  c2.beginPath(); c2.ellipse(CW/2, CH*0.88, CW*0.31, CH*0.06, 0, 0, TAU); c2.stroke();
+
+  var it = codexEntry();
+  var savedCtx = ctx, savedPlayer = player, savedParticles = particles, savedMouse = mouse.active;
+  var aimDummy = {x:420, y:-19, w:26, h:38, face:1};
+  ctx = c2; particles = []; player = aimDummy; mouse.active = false;
+
+  var ay = it.anchor === 'bottom' ? CH*0.86 : (it.boss ? CH*0.5 : CH*0.56);
+  c2.save();
+  c2.translate(CW/2, ay);
+  c2.scale(it.s, it.s);
+  try{
+    if(it.id === 'bolt7'){
+      player = {x:-13, y:-19, w:26, h:38, vx:0, vy:0, onGround:true, onPlatform:false, drop:0,
+        coyote:0, jumps:0, face:1, hp:100, maxHp:100, energy:100, weapon:0, cd:0,
+        muzzle:0, inv:0, anim:0, recoilT:0, part:null};
+      drawPlayer();
+    } else if(it.boss){
+      var b = codexBoss(it);
+      if(it.boss === 'press') drawBossPress(b);
+      else if(it.boss === 'core') drawBossCore(b);
+      else if(it.boss === 'hive') drawBossHive(b);
+      else drawBossWarden(b);
+    } else {
+      var e = codexEnemy(it);
+      if(it.id === 'sentry') drawSentry(e);
+      else if(it.id === 'drone') drawDrone(e);
+      else if(it.id === 'turret') drawTurret(e);
+      else if(it.id === 'bomber') drawBomber(e);
+      else if(it.id === 'shield') drawShield(e);
+      else if(it.id === 'gunship') drawGunship(e);
+      else if(it.id === 'sniper') drawSniper(e);
+      else if(it.id === 'spitter') drawSpitter(e);
+      else drawOrbiter(e);
+    }
+  } finally {
+    c2.restore();
+    ctx = savedCtx; player = savedPlayer; particles = savedParticles; mouse.active = savedMouse;
+  }
+
+  c2.fillStyle = 'rgba(140,190,215,0.55)';
+  c2.font = '600 16px "Microsoft YaHei",sans-serif';
+  c2.textAlign = 'left';
+  c2.fillText(it.en, 22, CH - 22);
+  c2.textAlign = 'right';
+  c2.fillStyle = 'rgba(95,150,175,0.5)';
+  c2.font = '600 14px "Microsoft YaHei",sans-serif';
+  c2.fillText('ARCHIVE · ' + it.tag, CW - 22, CH - 22);
+  c2.textAlign = 'left';
+}
+
+function renderCodex(){
+  var list = document.getElementById('codexList');
+  if(!list) return;
+  clearNode(list);
+  var lastG = '';
+  CODEX.forEach(function(it, i){
+    if(it.g !== lastG){
+      lastG = it.g;
+      var gp = document.createElement('div');
+      gp.className = 'codexGroup';
+      gp.textContent = it.g;
+      list.appendChild(gp);
+    }
+    var b = document.createElement('button');
+    b.className = 'codexItem' + (i === codexIndex ? ' on' : '');
+    b.innerHTML = '<b>' + it.n + '</b><small>' + it.tag + '</small>';
+    b.addEventListener('click', function(){ codexIndex = i; renderCodex(); });
+    list.appendChild(b);
+  });
+
+  var it = codexEntry();
+  document.getElementById('codexInfo').innerHTML =
+    '<h3>' + it.n + '</h3>' +
+    '<div class="en">' + it.en + '</div>' +
+    '<div class="tags"><span class="codexTag">' + it.g + '</span><span class="codexTag">' + it.tag + '</span></div>' +
+    '<div class="codexDesc">' + it.desc + '</div>' +
+    '<div class="codexKv">' + it.kv + '</div>';
+  document.getElementById('codexCount').textContent = '单位档案 ' + (codexIndex+1) + '/' + CODEX.length;
+  drawCodexFigure();
+}
+
 function levelClear(){
   if(state !== 'playing') return;
   state = 'clear';
@@ -3547,13 +3807,15 @@ function openPanel(name, from){
   panelFrom = from || 'pause';
   state = 'paused';
   if(name === 'char') renderChar();
-  if(name === 'fusion') renderFusion();
+  if(name === 'fusion'){ clearFusionFx(); renderFusion(); }
   if(name === 'shop') renderShop();
   if(name === 'save') renderSave();
   if(name === 'stats') renderStats();
+  if(name === 'codex') renderCodex();
   showScreen(name);
 }
 function closePanel(){
+  if(activePanel === 'fusion') clearFusionFx();
   activePanel = null;
   if(panelFrom === 'game'){ state='playing'; showScreen(null); }
   else if(panelFrom === 'title'){ state='title'; showScreen('title'); }
@@ -3756,6 +4018,40 @@ function gearCard(g, onClick, cls){
 /* 装备面板已并入机库面板（renderChar） */
 
 var fusionPick = [];
+var fusionFx = null, fusionFxTimer = 0;
+function clearFusionFx(){
+  fusionFx = null;
+  if(fusionFxTimer){ clearTimeout(fusionFxTimer); fusionFxTimer = 0; }
+}
+function setFusionFx(out){
+  var kind = out.reverted ? 'bad' : (out.unstable ? 'bad' : (out.premium ? 'gold' : 'ok'));
+  var tag = out.reverted ? '融合回炉' : (out.unstable ? '融合失败 · 劣化' : (out.premium ? '融合大成功 · 精工' : '融合成功'));
+  fusionFx = {kind:kind, tag:tag, out:out};
+  if(fusionFxTimer) clearTimeout(fusionFxTimer);
+  fusionFxTimer = setTimeout(function(){
+    fusionFxTimer = 0;
+    fusionFx = null;
+    if(activePanel === 'fusion') renderFusion();
+  }, 2000);
+}
+function fusionFxHTML(fx){
+  var o = fx.out;
+  var mods = (o.mods||[]).map(function(m){ return '<span class="modtag">' + (MOD_INFO[m]?MOD_INFO[m].n:m) + '</span>'; }).join('');
+  var sparks = '';
+  for(var i=0;i<12;i++){
+    var a = i/12*Math.PI*2, d = 38 + (i%4)*10;
+    sparks += '<i class="fxSpark" style="--dx:' + Math.round(Math.cos(a)*d) + 'px;--dy:' + Math.round(Math.sin(a)*d) +
+      'px;animation-delay:' + (i*14) + 'ms"></i>';
+  }
+  return '<div class="fxCard ' + fx.kind + '">' + sparks +
+    '<div class="fxTag">' + fx.tag + '</div>' +
+    '<div class="fxName" style="color:' + (o.color||'#9ffcff') + '">' + o.name + '</div>' +
+    '<div class="fxStats">伤害 ' + o.dmg + ' · 冷却 ' + o.cd + 'f · 耗能 ' + o.cost +
+      ' · 弹丸 ' + o.pellets + ' · 穿透 ' + o.pierce + '</div>' +
+    '<div class="fxMods">' + (mods || '<span style="color:#6e99b2;font-size:12px">无词条</span>') + '</div>' +
+    '<div class="fxHint">' + (o.reverted ? '两把武器已消耗，返还其中一把的原体' : '新武器已放入武器库 · 当前 ' + run.weapons.length + '/10') + '</div>' +
+    '</div>';
+}
 function renderFusion(){
   var list = document.getElementById('fusionList');
   clearNode(list);
@@ -3769,6 +4065,7 @@ function renderFusion(){
       '<div class="st">伤害 ' + w.dmg + ' · 冷却 ' + w.cd + 'f · 耗能 ' + w.cost + '</div>' +
       '<div class="st">' + (mods || '无词条') + '</div>';
     d.addEventListener('click', function(){
+      if(fusionFx) clearFusionFx();
       var idx = fusionPick.indexOf(w.uid);
       if(idx >= 0) fusionPick.splice(idx,1);
       else if(fusionPick.length < 2) fusionPick.push(w.uid);
@@ -3779,12 +4076,17 @@ function renderFusion(){
 
   var prev = document.getElementById('fusionPreview');
   var btn = document.getElementById('fusionDoBtn');
-  if(fusionPick.length === 2){
+  prev.className = 'preview fusionPreview';
+  if(fusionFx){
+    prev.className = 'preview fusionPreview fxOn';
+    prev.innerHTML = fusionFxHTML(fusionFx);
+    btn.disabled = true;
+  } else if(fusionPick.length === 2){
     var a = null, b = null;
     run.weapons.forEach(function(w){ if(w.uid === fusionPick[0]) a=w; if(w.uid === fusionPick[1]) b=w; });
     if(a && b){
       var sample = fuseWeapons(a,b);
-      prev.innerHTML = '<b>' + sample.name + '</b>（随机结果：7% 回炉 / 17% 劣化 / 16% 精工，数值也会浮动）<br>' +
+      prev.innerHTML = '<b>' + sample.name + '</b>（随机结果：7% 回炉 / 17% 劣化 / 20% 精工，数值也会浮动）<br>' +
         '形态：' + sample.base + ' · 伤害 ' + sample.dmg + ' · 冷却 ' + sample.cd + 'f · 耗能 ' + sample.cost +
         ' · 弹丸 ' + sample.pellets + ' · 穿透 ' + sample.pierce + '<br>' +
         sample.mods.map(function(m){ return '<span class="modtag">' + (MOD_INFO[m]?MOD_INFO[m].n:m) + '</span>'; }).join('') +
@@ -3846,6 +4148,7 @@ function evoPerfectChance(w){
 function evolveWeapon(forceRoll, forcePerfect){
   var w = curWeapon();
   if(!w) return;
+  clearFusionFx();
   if(!canEvolve(w)){ toast('需要融合过 2 次的武器'); SFX.empty(); return; }
   var cost = evoCost();
   if(run.scrap < cost){ toast('废料不足 · 需要 ' + cost); SFX.empty(); return; }
@@ -3923,7 +4226,9 @@ function doFusion(){
   run.weaponIdx = run.weapons.length-1;
   if(player) player.weapon = out.uid;
   fusionPick = [];
+  setFusionFx(out);
   SFX.forge();
+  if(out.reverted || out.unstable) setTimeout(function(){ SFX.empty(); }, 150);
   toast(out.reverted ? ('融合回炉：变回 ' + out.name) : ('融合完成：' + out.name + (out.unstable?'（劣化）':'')));
   profile.fusions++;
   writeProfile();
@@ -5486,6 +5791,7 @@ function render(){
   if(state === 'playing') drawGearPrompt();
 
   if(activePanel === 'char') drawDockMech();
+  if(activePanel === 'codex') drawCodexFigure();
 
   if(flashScreen > 0){
     ctx.fillStyle = 'rgba(190,240,255,' + (flashScreen/34*0.55) + ')';
@@ -5513,6 +5819,8 @@ function buildLevelGrid(){
 document.getElementById('startBtn').addEventListener('click', function(){ startRun(0); });
 document.getElementById('titleLoadBtn').addEventListener('click', function(){ openPanel('save','title'); });
 document.getElementById('statsBtn').addEventListener('click', function(){ openPanel('stats','title'); });
+document.getElementById('codexBtn').addEventListener('click', function(){ openPanel('codex','title'); });
+document.getElementById('pauseCodexBtn').addEventListener('click', function(){ openPanel('codex','pause'); });
 document.getElementById('evoBtn').addEventListener('click', evolveWeapon);
 document.getElementById('statsBack').addEventListener('click', function(){
   activePanel = null; state = 'title'; showScreen('title');
@@ -5534,6 +5842,7 @@ var settingsBtn=document.getElementById('settingsBtn'); if(settingsBtn) settings
   var pauseSettingsBtn=document.getElementById('pauseSettingsBtn'); if(pauseSettingsBtn) pauseSettingsBtn.addEventListener('click', function(){ openSettings('pause'); });
   var settingsBack=document.getElementById('settingsBack'); if(settingsBack) settingsBack.addEventListener('click', closeSettings);
 document.getElementById('charBack').addEventListener('click', closePanel);
+document.getElementById('codexBack').addEventListener('click', closePanel);
 document.getElementById('sellJunk').addEventListener('click', sellJunkGear);
 document.getElementById('fusionBack').addEventListener('click', closePanel);
 document.getElementById('saveBack').addEventListener('click', function(){
