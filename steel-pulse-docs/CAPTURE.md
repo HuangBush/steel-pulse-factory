@@ -234,10 +234,30 @@ node tools/capture/mux-vo.js --script tools/capture/voiceover-obs.json \
 | `--head` | `1.6` | 剪掉片头秒数（OBS 自录屏入镜）；给了 `--segments` 就忽略 |
 | `--tail` | `272.2` | 剪到第几秒（之后是 Alt+Tab / OBS 预览框 / 黑屏） |
 | `--title` | `1.6:5.0` | 追加到结尾的片尾卡片段；传 `0` 表示不追加 |
+| `--bgm` | 无 | BGM 文件（wav/mp3）；与旁白做 **sidechaincompress 侧链闪避**，人声一开口 BGM 自动压下去 |
+| `--bgm-vol` | `0.20` | BGM 音量 |
+| `--popups` | 无 | 节拍大字卡 `"起:时长:文字,起:时长:文字,..."`，居中大字，金/青交替 |
 | `--endcard` | 无 | 片尾 CTA 烧字 `"第一行\|第二行\|第三行"`；自动从最后一段起始处开始显示 |
 | `--bg` | `0.30` | 游戏原声音量（人声始终为 1.0） |
 | `--voice-dir` | 按剧本名推导 | 逐行 mp3 目录 |
 | `--dry` | — | 只做时间轴与压音检查，不调用 ffmpeg |
+
+### 配套工具
+
+| 工具 | 作用 |
+| --- | --- |
+| `tools/capture/bgm-gen.py` | **程序化合成 BGM**（numpy 生成波形，零版权风险）。132 BPM，段落结构按成片剪辑点对齐：intro → drop → drop2（合成台，最亮）→ drop → drop3（Boss，最重）→ build → outro |
+| `tools/capture/voice-test.py` | 四个中文音色各出三句同一段口播，方便先试听再定人 |
+| `tools/capture/voiceover-short.json` | 短视频剧本（音色 / 时间码 / 片段表 / 台词） |
+| `tools/capture/voiceover-obs.json` | 长版剧本 |
+
+```bash
+# 生成 BGM
+python tools/capture/bgm-gen.py --out .tmp/capture/bgm/hype.wav --duration 51.2
+
+# 试听音色
+python tools/capture/voice-test.py --outdir .tmp/capture/voice-test
+```
 
 ### 两个成片
 

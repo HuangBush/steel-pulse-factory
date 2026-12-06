@@ -18,7 +18,10 @@
  *   --tail        剪到第几秒（默认 272.2）
  *   --title       追加到结尾的片尾卡片段 "start:end"（默认 1.6:5.0）
  *   --bg          游戏原声音量（默认 0.30）
- *   --endcard     片尾 CTA 文字 "第一行|第二行"；给了就在最后 3.6 秒烧进去
+ *   --bgm         BGM 文件（wav/mp3），与旁白做侧链闪避
+ *   --bgm-vol     BGM 音量（默认 0.20）
+ *   --popups      节拍大字卡 "起:时长:文字,起:时长:文字,..."（居中显示）
+ *   --endcard     片尾 CTA 文字 "第一行|第二行"；给了就在最后一段烧进去
  *   --font        drawtext 字体文件（默认 C:\Windows\Fonts\msyh.ttc）
  *   --srt         额外输出字幕文件路径
  *   --dry         只算时间轴与检查压音，不调用 ffmpeg
@@ -151,13 +154,31 @@ async function main() {
   fc.push(bSeg.join('') + 'concat=n=' + segs.length + ':v=0:a=1[bcat]');
   fc.push('[bcat]volume=' + bgVol + '[bg]');
 
-  /* ---------- 片尾 CTA 板 ---------- */
+  /* ---------- 片尾 CTA 板 + 节拍大字卡 ---------- */
   let vLabel = '[vcat]';
+  const ff2 = fontFile.replace(/\\/g, '/').replace(/:/g, '\\:');
+
+  if (a.popups) {
+    const pops = String(a.popups).split(',').map(s => {
+      const p = s.split(':');
+      return { t: parseFloat(p[0]), d: parseFloat(p[1]), text: p.slice(2).join(':') };
+    });
+    const draw = pops.map((p, i) => {
+      const color = i % 2 === 0 ? '0xFFD166' : '0x6BE8FF';
+      return "drawtext=fontfile='" + ff2 + "':text='" + escText(p.text) + "':x=(w-text_w)/2:y=(h-text_h)/2-40" +
+        ':fontsize=78:fontcolor=' + color + ':borderw=6:bordercolor=0x0A0E17' +
+        ':box=1:boxcolor=0x0A0E17@0.62:boxborderw=26' +
+        ":enable='between(t," + p.t.toFixed(2) + ',' + (p.t + p.d).toFixed(2) + ")'";
+    });
+    fc.push('[vcat]' + draw.join(',') + '[vpop]');
+    vLabel = '[vpop]';
+    console.log('节拍大字卡 ' + pops.length + ' 张：' + pops.map(p => p.text).join(' / '));
+  }
+
   if (a.endcard) {
     const lines2 = String(a.endcard).split('|');
     const lastLen = segs[segs.length - 1][1] - segs[segs.length - 1][0];
     const st = Math.max(0, outDur - lastLen);
-    const ff2 = fontFile.replace(/\\/g, '/').replace(/:/g, '\\:');
     const sizes = [58, 34, 26];
     const colors = ['0xFFD166', '0xE8F4FF', '0x8FB8D0'];
     const ys = ['h-250', 'h-160', 'h-100'];
@@ -168,7 +189,7 @@ async function main() {
         ':box=1:boxcolor=0x000000@0.55:boxborderw=16' +
         ":enable='between(t," + st.toFixed(2) + ',' + outDur.toFixed(2) + ")'");
     });
-    fc.push('[vcat]' + draw.join(',') + '[vcard]');
+    fc.push(vLabel + draw.join(',') + '[vcard]');
     vLabel = '[vcard]';
     console.log('片尾 CTA 板：' + lines2.join(' / ') + '（' + st.toFixed(1) + 's 起）');
   }
@@ -182,11 +203,25 @@ async function main() {
     voLabels.push('[a' + idx + ']');
   });
   fc.push(voLabels.join('') + 'amix=inputs=' + lines.length + ':duration=longest:normalize=0[vo]');
-  fc.push('[bg][vo]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=disabled[aout]');
+
+  if (a.bgm) {
+    const bgmIdx = lines.length + 1;
+    const bgmVol = a['bgm-vol'] !== undefined ? parseFloat(a['bgm-vol']) : 0.20;
+    inArgs.push('-i', a.bgm);
+    fc.push('[' + bgmIdx + ':a]aresample=48000,volume=' + bgmVol + '[bgmraw]');
+    // 人声当侧链：有人说话时 BGM 自动闪避
+    fc.push('[vo]asplit=2[vo_out][vo_sc]');
+    fc.push('[bgmraw][vo_sc]sidechaincompress=threshold=0.02:ratio=6:attack=8:release=320[bgmduck]');
+    fc.push('[vo_out][bgmduck][bg]amix=inputs=3:duration=first:normalize=0[aout]');
+    console.log('BGM：' + a.bgm + '  音量 ' + bgmVol + '（人声侧链闪避）');
+  } else {
+    fc.push('[bg][vo]amix=inputs=2:duration=first:normalize=0[aout]');
+  }
+  fc.push('[aout]alimiter=limit=0.95:level=disabled[aout2]');
 
   const args = ['-y', '-i', src].concat(inArgs).concat([
     '-filter_complex', fc.join(';'),
-    '-map', vLabel, '-map', '[aout]',
+    '-map', vLabel, '-map', '[aout2]',
     '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '60',
     '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
     '-movflags', '+faststart',
