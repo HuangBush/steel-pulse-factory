@@ -17,6 +17,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
@@ -37,13 +38,39 @@ function must1(hay, needle, label) {
 
 const html = fs.readFileSync(SRC, 'utf8');
 
-// 最后一个 <script> 就是引擎
-const open = html.lastIndexOf('<script>');
-const close = html.lastIndexOf('</script>');
-if (open < 0 || close < 0 || close <= open) fail('没找到引擎 <script> 块');
-let engine = html.slice(open + '<script>'.length, close);
-if (engine.indexOf('STEEL PULSE') >= 0 === false && engine.indexOf('steelPulseSaveV3') < 0) {
-  fail('抽出的脚本里没有存档键，可能抽错了 <script> 块');
+function extractEngine(htmlText, label) {
+  const open = htmlText.lastIndexOf('<script>');
+  const close = htmlText.lastIndexOf('</script>');
+  if (open < 0 || close < 0 || close <= open) throw new Error('没找到引擎 <script> 块');
+  const body = htmlText.slice(open + '<script>'.length, close);
+  if (body.indexOf('steelPulseSaveV3') < 0) throw new Error('抽出的脚本里没有存档键，可能抽错了 <script> 块');
+  const tmp = path.join(os.tmpdir(), 'sp-engine-check.js');
+  fs.writeFileSync(tmp, body, 'utf8');
+  try {
+    execFileSync('node', ['--check', tmp], { stdio: 'pipe' });
+  } catch (e) {
+    throw new Error(`${label} 主脚本语法检查未通过：` + (e.stderr ? e.stderr.toString().split('\n').slice(0, 4).join(' ') : e.message));
+  }
+  return body;
+}
+
+let engine;
+try {
+  engine = extractEngine(html, '工作区 steel-pulse-factory.html');
+} catch (e) {
+  // 工作区文件可能正被其他会话编辑到中间状态，回退到已提交版本
+  let headHtml = '';
+  try {
+    headHtml = execFileSync('git', ['show', 'HEAD:steel-pulse-factory.html'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch (e2) {
+    fail('工作区主文件有语法错误，且无法读取 HEAD 版本：' + (e2.message || e2));
+  }
+  console.warn('⚠️ 工作区 steel-pulse-factory.html 语法不完整（dirty/编辑中），已改用 HEAD 已提交版本构建。');
+  try {
+    engine = extractEngine(headHtml, 'HEAD steel-pulse-factory.html');
+  } catch (e3) {
+    fail(e3.message || String(e3));
+  }
 }
 
 // ---- 补丁 1：画布缓冲区铺满整屏 ----
@@ -65,11 +92,14 @@ const banner =
 
 const bundle = [
   banner,
+  '(function () {\n',
   fs.readFileSync(SHIM, 'utf8'),
-  '\n\n',
+  '\n\ntry {\n',
   fs.readFileSync(UI, 'utf8'),
   '\n\n/* ===== 以下为网页版引擎原文（仅两处渲染适配点已替换） ===== */\n',
-  engine
+  engine,
+  '\n} catch (e) { SP_SHIM.reportFatal(e); }\n',
+  '})();\n'
 ].join('');
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });

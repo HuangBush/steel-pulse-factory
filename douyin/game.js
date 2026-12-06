@@ -2,6 +2,7 @@
  * 源：steel-pulse-factory.html（引擎） + douyin/src/shim.js + douyin/src/ui.js
  * 重新生成：node tools/build-douyin.js
  */
+(function () {
 /*
  * shim.js —— 抖音小游戏运行环境适配层
  *
@@ -187,6 +188,20 @@ var SP_SHIM = (function () {
   }
   var ctx = canvas ? canvas.getContext('2d') : null;
 
+  // 真机 canvas 实现偶尔缺少 ellipse（模拟器有），缺了就补一个基于 arc + 变换的等价实现
+  if (ctx && typeof ctx.ellipse !== 'function') {
+    try {
+      ctx.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) {
+        this.save();
+        this.translate(x, y);
+        this.rotate(rot || 0);
+        this.scale(rx > 0 ? rx : 0.0001, ry > 0 ? ry : 0.0001);
+        this.arc(0, 0, 1, a0 || 0, a1 == null ? Math.PI * 2 : a1, !!ccw);
+        this.restore();
+      };
+    } catch (e) { }
+  }
+
   var registry = {};
   function getEl(id) {
     if (!registry[id]) registry[id] = new El('div', id);
@@ -247,16 +262,23 @@ var SP_SHIM = (function () {
   document.body.classList.add('body');
   document.documentElement.style.setProperty('--stage-scale', '1');
 
-  var AudioCtor = null;
-  if (ENV && ENV.getAudioContext) {
-    // 先探一次，拿不到可用的 AudioContext 就让引擎走静音分支（SFX.ensure 会返回 null）
-    var probe = null;
-    try { probe = ENV.getAudioContext(); } catch (e) { probe = null; }
-    if (probe && typeof probe.createGain === 'function' && typeof probe.createOscillator === 'function') {
-      AudioCtor = function () { return probe; };
+  // 音频不要在加载阶段就碰：真机上提前创建 AudioContext 可能直接把整个游戏拉挂。
+  // 这里给 window.AudioContext 挂一个惰性 getter，引擎每次 ensure() 读取时再按需创建。
+  var audioCtor;
+  function getAudioCtor() {
+    if (audioCtor !== undefined) return audioCtor;
+    audioCtor = null;
+    if (ENV && ENV.getAudioContext) {
+      try {
+        var a = ENV.getAudioContext();
+        if (a && typeof a.createGain === 'function' && typeof a.createOscillator === 'function') {
+          audioCtor = function () { return a; };
+        }
+      } catch (e) { audioCtor = null; }
+    } else if (typeof AudioContext !== 'undefined' && AudioContext) {
+      audioCtor = AudioContext;
     }
-  } else if (typeof AudioContext !== 'undefined' && AudioContext) {
-    AudioCtor = AudioContext;
+    return audioCtor;
   }
 
   var window = {
@@ -264,13 +286,16 @@ var SP_SHIM = (function () {
     innerHeight: SH,
     devicePixelRatio: PR,
     ontouchstart: null,
-    AudioContext: AudioCtor,
     webkitAudioContext: null,
     ART_PACK: {},
     addEventListener: function (t, f) { addToList(winListeners, t, f); },
     removeEventListener: function (t, f) { removeFromList(winListeners, t, f); },
     requestAnimationFrame: null
   };
+  Object.defineProperty(window, 'AudioContext', {
+    get: function () { return getAudioCtor(); },
+    configurable: true
+  });
   window.SP_VIEW = view;
   var navigator = { maxTouchPoints: 5, vibrate: function () { }, userAgent: 'tt-minigame', platform: 'douyin' };
   var screen = {};
@@ -289,16 +314,42 @@ var SP_SHIM = (function () {
       if (hooks.pre) { try { hooks.pre(t); } catch (e) { reportError(e); } }
       try { cb(t); } catch (e) { reportError(e); }
       if (hooks.post) { try { hooks.post(t); } catch (e) { reportError(e); } }
+      drawFatal();
     });
   }
   window.requestAnimationFrame = rafWrap;
 
   var errCount = 0;
+  var fatalMsg = '';
   function reportError(e) {
     errCount++;
+    var msg = '';
+    try { msg = String(e && (e.message || e)); } catch (e2) { msg = 'unknown'; }
+    if (!fatalMsg) fatalMsg = msg;
     if (errCount <= 3 || errCount % 120 === 0) {
       try { console.error('[STEEL PULSE] 运行异常', e && (e.stack || e.message || e)); } catch (e2) { }
     }
+  }
+
+  // 把错误直接画到画布上：真机上看不到 console，这是唯一的现场证据
+  function drawFatal() {
+    if (!ctx || !fatalMsg) return;
+    try {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      var pad = Math.round(view.bh * 0.06);
+      var fs = Math.max(14, Math.round(view.bh / 26));
+      ctx.fillStyle = 'rgba(120,10,18,0.92)';
+      ctx.fillRect(0, 0, view.bw, fs * 4.2);
+      ctx.fillStyle = '#ffe3e3';
+      ctx.font = 'bold ' + fs + 'px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      var line = fatalMsg.slice(0, 90);
+      ctx.fillText('运行错误: ' + line, pad, pad * 0.5);
+      ctx.font = Math.round(fs * 0.72) + 'px sans-serif';
+      ctx.fillText('errors=' + errCount + '  ' + view.sw + 'x' + view.sh + ' pr=' + view.pr, pad, pad * 0.5 + fs * 1.4);
+      ctx.textBaseline = 'alphabetic';
+    } catch (e) { }
   }
 
   /* ---------------- 触摸路由 ---------------- */
@@ -449,7 +500,8 @@ var SP_SHIM = (function () {
       if (!el || !el.down) return null;
       return { x: el.lastX, y: el.lastY };
     },
-    errorCount: function () { return errCount; }
+    errorCount: function () { return errCount; },
+    reportFatal: function (e) { reportError(e); drawFatal(); }
   };
 })();
 
@@ -462,6 +514,7 @@ var localStorage = SP_SHIM.localStorage;
 var requestAnimationFrame = SP_SHIM.requestAnimationFrame;
 
 
+try {
 /*
  * ui.js —— 小游戏版界面层（Canvas 重绘替代网页版 HTML 面板）
  *
@@ -8440,14 +8493,6 @@ if(tutorialBtn) tutorialBtn.addEventListener('click', function(){ openTutorial(f
 
 /* ---------- v2.3 首页更新日志 ---------- */
 var VERSION_LOG = [
-  {v:'v2.10', d:'2026-12-06', items:[
-    '全局隐藏滚动条：机库中栏、整页滚动、背包与属性列表不再出现浅色白条',
-    '滚动能力保留，滚轮 / 触摸拖动照常',
-    '版本动态面板同步去掉细滚动条，改用边缘渐隐提示']},
-  {v:'v2.9', d:'2026-12-06', items:[
-    '首页新增常驻「版本动态」面板，更新日志不用点开就能看到',
-    '按版本分组展示改动，最新版本带「最新」标记，面板内部可滚动',
-    '移除「更新日志 ▾」折叠按钮，标题栏直接显示当前版本号']},
   {v:'v2.8', d:'2026-12-06', items:[
     '机库按舞台缩放比自动切换三栏 / 双栏 / 单栏，窄屏不再挤压重叠',
     '窄屏内容超高改为整页滚动，标题与可用点数滚动时固定可见',
@@ -8495,23 +8540,23 @@ function renderVerLog(){
   var host = document.getElementById('verLog');
   if(!host) return;
   var h = '';
-  VERSION_LOG.forEach(function(e, i){
-    h += '<div class="vEntry' + (i === 0 ? ' latest' : '') + '"><div class="vHead">' +
-      '<span class="vTag">' + e.v + '</span>' +
-      (i === 0 ? '<span class="vNew">最新</span>' : '') +
-      '<span class="vDate">' + e.d + '</span></div><ul>';
+  VERSION_LOG.forEach(function(e){
+    h += '<div class="vEntry"><div class="vHead">' + e.v + '<span class="vDate">' + e.d + '</span></div><ul>';
     e.items.forEach(function(it){ h += '<li>' + it + '</li>'; });
     h += '</ul></div>';
   });
   host.innerHTML = h;
-  host.scrollTop = 0;
-  var cur = document.getElementById('logCur');
-  if(cur) cur.textContent = VERSION_LOG[0].v;
-  var cnt = document.getElementById('logCount');
-  if(cnt) cnt.textContent = VERSION_LOG.length;
-  var tlVer = document.getElementById('tlVer');
-  if(tlVer) tlVer.textContent = VERSION_LOG[0].v;
 }
+function toggleVerLog(){
+  var p = document.getElementById('verLog'), b = document.getElementById('verLogBtn');
+  if(!p || !b) return;
+  var open = p.classList.toggle('open');
+  b.classList.toggle('open', open);
+  p.setAttribute('aria-hidden', open ? 'false' : 'true');
+  var car = b.querySelector('.caret');
+  if(car) car.textContent = open ? '▴' : '▾';
+}
+document.getElementById('verLogBtn').addEventListener('click', toggleVerLog);
 renderVerLog();
 
 buildLevelGrid();
@@ -8548,4 +8593,7 @@ function loop(t){
 }
 requestAnimationFrame(loop);
 
+})();
+
+} catch (e) { SP_SHIM.reportFatal(e); }
 })();

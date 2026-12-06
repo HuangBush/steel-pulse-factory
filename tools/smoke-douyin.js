@@ -107,7 +107,9 @@ global.__SP_CANVAS__ = canvas;
 let S = null;
 try {
   const src = fs.readFileSync(BUNDLE, 'utf8');
-  const factory = new Function(src + '\n;__SP_TEST__ = { S: SP_SHIM };');
+  // 产物整体包在一个 IIFE 里，测试时把内部对象挂到全局用于断言
+  const patched = src.replace(/\}\)\(\);\s*$/, ';__SP_TEST__ = { S: SP_SHIM };})();');
+  const factory = new Function(patched);
   global.__SP_TEST__ = null;
   factory();
   S = global.__SP_TEST__ && global.__SP_TEST__.S;

@@ -1,1 +1,18 @@
-{"appid":"tt78fc0e41e68c537902","projectname":"steel-pulse-douyin","compileType":"game","setting":{"es6":true,"minified":false,"urlCheck":false}}
+{
+  "appid": "tt78fc0e41e68c537902",
+  "projectname": "steel-pulse-douyin",
+  "compileType": "game",
+  "setting": {
+    "es6": true,
+    "minified": false,
+    "urlCheck": false
+  },
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "src"
+      }
+    ]
+  }
+}
