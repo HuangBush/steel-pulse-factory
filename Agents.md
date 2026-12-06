@@ -31,13 +31,19 @@ D:\coding\Iron-Impulse\
 │  ├─ README.md                      # 项目/架构/系统/数值/开发指南
 │  ├─ CHANGELOG.md                   # 版本迭代记录
 │  ├─ ROADMAP.md                     # 迭代计划与 Backlog
-│  └─ GAMEPLAY.md                    # 操作说明与攻略
+│  ├─ GAMEPLAY.md                    # 操作说明与攻略
+│  └─ CAPTURE.md                     # 宣传片流水线（AI 全自动 / OBS 人录两条轨道）
+├─ tools\
+│  ├─ publish.js                     # dist-web 发布校验与同步
+│  └─ capture\                       # 录屏流水线：make.js / rec.js / tts.py / obs-setup.js
 ├─ steel-pulse-game.md               # 之前会话的任务状态记录（参考资料，不是产品文档）
 ├─ steel-pulse-level11-diagnostic.md # 第 11 关排查记录
 └─ .git\                             # 已有仓库；交付即提交，见 §8.4
 ```
 
 **主文件是唯一运行入口。** 不要拆成多文件、不要引入打包器、不要引入 npm 依赖。
+
+> `tools/capture/` 是宣传片流水线，不属于游戏本体，不影响「单文件、零外部依赖」的交付承诺；详见 `steel-pulse-docs/CAPTURE.md`。
 
 ---
 
