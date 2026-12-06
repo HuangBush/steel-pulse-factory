@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#05080d">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>钢铁脉冲 STEEL PULSE v2.5 · 触屏布局与朝向射击</title>
+<title>钢铁脉冲 STEEL PULSE v2.6 · 摇杆方向射击</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2308131f'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%234ff0ff' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffd166'/%3E%3C/svg%3E">
 <style>
   *,*::before,*::after{box-sizing:border-box}
@@ -520,6 +520,9 @@
   #touchUI .btns{position:absolute;
     right:calc(env(safe-area-inset-right) + var(--tx));bottom:calc(env(safe-area-inset-bottom) + var(--ty));
     display:grid;grid-template-columns:repeat(2,var(--tb));gap:var(--gap);pointer-events:none}
+  #touchUI #tSwap{grid-column:1;grid-row:1}
+  #touchUI #tJump{grid-column:2;grid-row:1}
+  #touchUI .btns #tFire{grid-column:1 / span 2;grid-row:2;width:100%;border-radius:calc(var(--tb)*0.5)}
   #touchUI .tbtn{pointer-events:auto;width:var(--tb);height:var(--tb);border-radius:50%;touch-action:none;
     border:1px solid rgba(90,200,235,.45);background:rgba(12,40,56,.76);color:#bff3ff;
     font:700 clamp(14px,3.4vmin,19px)/1 var(--font-ui);display:flex;align-items:center;justify-content:center;
@@ -721,7 +724,7 @@
     <div class="titleBg" aria-hidden="true"></div>
     <div class="titleEmbers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="titleLeft">
-      <div class="tlTop"><span class="dot"></span><span>SECTOR 07 · SYSTEM ONLINE</span><span class="ver">v2.5</span><button class="verLogBtn" id="verLogBtn">更新日志<span class="caret">▾</span></button></div>
+      <div class="tlTop"><span class="dot"></span><span>SECTOR 07 · SYSTEM ONLINE</span><span class="ver">v2.6</span><button class="verLogBtn" id="verLogBtn">更新日志<span class="caret">▾</span></button></div>
       <div class="verLog" id="verLog" aria-hidden="true"></div>
       <div class="eyebrow">MECHANICAL FOUNDRY · 废弃工厂深处</div>
       <h1>钢铁<span>脉冲</span></h1>
@@ -948,9 +951,8 @@
 <div id="touchUI">
     <div class="stickZone" id="stickZone"><div class="stick" id="stickKnob"></div></div>
     <div class="btns">
-      <button class="tbtn" id="tDown">下</button>
-      <button class="tbtn" id="tJump">跳</button>
       <button class="tbtn" id="tSwap">换枪</button>
+      <button class="tbtn" id="tJump">跳</button>
       <button class="tbtn fire" id="tFire">开火</button>
     </div>
     <div class="skillBtns" id="skillBtns">
@@ -1304,7 +1306,7 @@ window.addEventListener('blur', function(){
   if(state==='playing'){ state='paused'; renderPause(); showScreen('pause'); }
 });
 
-var TOUCH = {on:false, firing:false, playOn:false};
+var TOUCH = {on:false, firing:false, playOn:false, aimX:0, aimY:0, aimMag:0, aimActive:false};
 function goFullscreen(){
   try{
     var el = document.documentElement;
@@ -1341,6 +1343,9 @@ function goFullscreen(){
     if(len > max){ dx = dx/len*max; dy = dy/len*max; }
     knob.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
     var nx = dx/max, ny = dy/max;
+    TOUCH.aimX = nx; TOUCH.aimY = ny;
+    TOUCH.aimMag = Math.min(1, Math.sqrt(nx*nx + ny*ny));
+    TOUCH.aimActive = TOUCH.aimMag > 0.28;
     keys.KeyA = nx < -0.3;
     keys.KeyD = nx > 0.3;
     if(ny > 0.55) keys.KeyS = true;
@@ -1365,6 +1370,7 @@ function goFullscreen(){
     if(e && e.pointerId !== pid) return;
     active = false; pid = null;
     zone.classList.remove('active');
+    TOUCH.aimX = 0; TOUCH.aimY = 0; TOUCH.aimMag = 0; TOUCH.aimActive = false;
     keys.KeyA = keys.KeyD = false;
     if(!keys.__downHold) keys.KeyS = false;
     knob.style.transform = 'translate(0,0)';
@@ -1403,8 +1409,6 @@ function goFullscreen(){
   bindHold('tJump', function(){ jumpBuffer = 8; jumpHeld = true; }, function(){ jumpHeld = false; });
   bindHold('tFire', function(){ TOUCH.firing = true; mouse.down = true; SFX.resume(); },
     function(){ TOUCH.firing = false; mouse.down = false; });
-  bindHold('tDown', function(){ keys.KeyS = true; keys.__downHold = true; },
-    function(){ keys.KeyS = false; keys.__downHold = false; });
   bindHold('tSwap', function(){ cycleWeapon(1); }, function(){});
   for(var si=0; si<3; si++){
     (function(k){
@@ -2605,8 +2609,12 @@ function addWeapon(w){
 
 function aimAngle(){
   var cx = player.x+player.w/2, cy = player.y+player.h/2;
-  // 触屏：射击方向跟随人物朝向（由左右移动决定），水平射击
-  if(TOUCH.on) return player.face > 0 ? 0 : Math.PI;
+  // 触屏：摇杆方向即射击方向；摇杆纵向超过阈值时按摇杆角度射击（可打空中/斜向）
+  if(TOUCH.on){
+    var ax = TOUCH.aimX || 0, ay = TOUCH.aimY || 0;
+    if(TOUCH.aimActive && Math.abs(ay) > 0.4) return Math.atan2(ay, ax);
+    return player.face > 0 ? 0 : Math.PI;
+  }
   if(mouse.active) return Math.atan2(mouse.y-cy, (mouse.x+cam.x)-cx);
   return player.face > 0 ? 0 : Math.PI;
 }
@@ -2978,6 +2986,10 @@ function updatePlayer(){
   if(!TOUCH.on && mouse.active){
     var aim = aimAngle();
     if(Math.abs(Math.cos(aim)) > 0.28) P.face = Math.cos(aim) > 0 ? 1 : -1;
+  }
+  if(TOUCH.on && TOUCH.aimActive){
+    var _ta = aimAngle(), _ca = Math.cos(_ta);
+    if(Math.abs(_ca) > 0.22) P.face = _ca > 0 ? 1 : -1;
   }
 
   if(jumpBuffer > 0 && P.onPlatform && down && P.onGround){
@@ -5498,6 +5510,7 @@ function update(){
         keys.KeyA = keys.KeyD = false;
         if(!keys.__downHold) keys.KeyS = false;
         TOUCH.firing = false; jumpHeld = false;
+        TOUCH.aimX = 0; TOUCH.aimY = 0; TOUCH.aimMag = 0; TOUCH.aimActive = false;
         if(typeof mouse !== 'undefined' && mouse) mouse.down = false;
       }
     }
@@ -8577,6 +8590,10 @@ if(tutorialBtn) tutorialBtn.addEventListener('click', function(){ openTutorial(f
 
 /* ---------- v2.3 首页更新日志 ---------- */
 var VERSION_LOG = [
+  {v:'v2.6', d:'2026-12-06', items:[
+    '移除没用的「下」虚拟键，下跳改为摇杆向下 + 跳跃',
+    '射击角度跟随摇杆方向：上推向上打、斜推斜向打，能打到空中的敌人',
+    '摇杆回中后按水平朝向射击，转身跟随瞄准方向']},
   {v:'v2.5', d:'2026-12-06', items:[
     '触屏按钮加大并往中间收拢，更贴合握持手势',
     '摇杆 / 开火 / 技能 / 交互重新分区排列，互不重叠',
