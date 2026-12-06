@@ -204,7 +204,51 @@ node tools/capture/obs-setup.js --dump     # 打印当前配置核对
 
 ---
 
-## 7. 已知限制
+## 7. 轨道 B：后期合成（精剪 + 配音 + 字幕 + 成片）
+
+OBS 只负责录原始素材，**出片由 `tools/capture/mux-vo.js` 做**。它把「实机素材 + TTS 旁白」合成一条成片，
+并顺手做三件容易忘的事：**检查旁白压音、生成字幕、把片头 OBS 自录屏和片尾 Alt+Tab 裁掉**。
+
+```bash
+# 1) 先用 edge-tts 合成逐行旁白
+python tools/capture/tts.py --script tools/capture/voiceover-obs.json --outdir .tmp/capture/voice-obs
+
+# 2) 干跑：只算时间轴、检查压音、出字幕，不编码
+node tools/capture/mux-vo.js --script tools/capture/voiceover-obs.json \
+  --source ".tmp/capture/obs/2026-12-06 20-57-42.mkv" \
+  --out    ".tmp/capture/obs/steel-pulse-vo.mp4" \
+  --srt    ".tmp/capture/obs/steel-pulse-vo.srt" --dry
+
+# 3) 正式出片
+node tools/capture/mux-vo.js --script tools/capture/voiceover-obs.json \
+  --source ".tmp/capture/obs/2026-12-06 20-57-42.mkv" \
+  --out    ".tmp/capture/obs/steel-pulse-vo.mp4" \
+  --srt    ".tmp/capture/obs/steel-pulse-vo.srt"
+```
+
+常用参数：
+
+| 参数 | 默认 | 说明 |
+| --- | --- | --- |
+| `--head` | `1.6` | 剪掉片头秒数（OBS 自录屏入镜） |
+| `--tail` | `272.2` | 剪到第几秒（之后是 Alt+Tab / OBS 预览框 / 黑屏） |
+| `--title` | `1.6:5.0` | 追加到结尾的片尾卡片段；传 `0` 表示不追加 |
+| `--bg` | `0.30` | 游戏原声音量（人声始终为 1.0） |
+| `--voice-dir` | `.tmp/capture/voice-obs` | 逐行 mp3 目录 |
+| `--dry` | — | 只做时间轴与压音检查，不调用 ffmpeg |
+
+> **时间码约定**：剧本 JSON 里 `narration[].t` 是**成片时间轴**秒数（已扣掉 `--head`）。
+> 对回原始 mkv 用 `原文件时间 = t + head`。
+> 脚本发现有压音会**直接报错、不编码**，先改时间码再跑。
+
+### 配套文案
+
+`steel-pulse-docs/VOICEOVER.md` 是这条成片的完整口播稿：时间轴对照表、逐句朗读稿、60 秒精简版、
+混音与裁切要点、以及每个硬数字的出处核对表。改口播请先改它，再同步 `tools/capture/voiceover-obs.json`。
+
+---
+
+## 8. 已知限制
 
 ### 轨道 A（AI 全自动）
 
