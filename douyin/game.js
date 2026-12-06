@@ -307,6 +307,28 @@ var SP_SHIM = (function () {
     return node;
   }
 
+  // 真机返回的音频节点可能连 AudioParam 都没挂（gain/frequency 为 undefined），
+  // 这里统一补一层：缺什么参数就补哑参数，缺 start/stop 就补空函数。
+  function normalizeNode(n, a) {
+    if (!n) return fallbackNode(a);
+    var params = ['gain', 'frequency', 'detune', 'Q', 'threshold', 'knee', 'ratio', 'attack', 'release', 'delayTime', 'playbackRate'];
+    for (var i = 0; i < params.length; i++) {
+      var k = params[i], v = null;
+      try { v = n[k]; } catch (e) { v = null; }
+      if (!v || typeof v !== 'object' || typeof v.value === 'undefined') {
+        var def = (k === 'frequency') ? 440 : (k === 'Q' ? 1 : 0);
+        try { n[k] = dummyParam(def); } catch (e) { }
+      }
+    }
+    if (typeof n.start !== 'function') { try { n.start = function () { }; } catch (e) { } }
+    if (typeof n.stop !== 'function') { try { n.stop = function () { }; } catch (e) { } }
+    if (typeof n.disconnect !== 'function') { try { n.disconnect = function () { }; } catch (e) { } }
+    if (typeof n.connect !== 'function') {
+      return fallbackNode(a);
+    }
+    return n;
+  }
+
   // 抖音真机的 WebAudio 只实现了部分节点（例如缺 createDynamicsCompressor），
   // 这里包一层：有原生实现就用原生，没有就用等价替代，保证引擎的音频初始化链路不炸。
   function compatAudio(a) {
@@ -327,10 +349,11 @@ var SP_SHIM = (function () {
     ['createGain', 'createOscillator', 'createBufferSource', 'createBiquadFilter',
       'createDynamicsCompressor', 'createDelay'].forEach(function (k) {
         f[k] = function (arg) {
+          var n = null;
           try {
-            if (a && typeof a[k] === 'function') return a[k](arg);
-          } catch (e) { }
-          return fallbackNode(a);
+            if (a && typeof a[k] === 'function') n = a[k](arg);
+          } catch (e) { n = null; }
+          return normalizeNode(n, a);
         };
       });
     f.createBuffer = function (ch, len, rate) {
@@ -401,11 +424,22 @@ var SP_SHIM = (function () {
 
   var errCount = 0;
   var fatalMsg = '';
+  var fatalStack = [];
   function reportError(e) {
     errCount++;
     var msg = '';
     try { msg = String(e && (e.message || e)); } catch (e2) { msg = 'unknown'; }
     if (!fatalMsg) fatalMsg = msg;
+    if (!fatalStack.length) {
+      try {
+        var raw = String((e && e.stack) || '');
+        fatalStack = raw.split('\n')
+          .map(function (s) { return s.trim(); })
+          .filter(function (s) { return s.indexOf('at ') === 0; })
+          .slice(0, 4)
+          .map(function (s) { return s.replace(/https?:\/\/[^\s)]+/g, '').slice(0, 76); });
+      } catch (e3) { }
+    }
     if (errCount <= 3 || errCount % 120 === 0) {
       try { console.error('[STEEL PULSE] 运行异常', e && (e.stack || e.message || e)); } catch (e2) { }
     }
@@ -416,18 +450,39 @@ var SP_SHIM = (function () {
     if (!ctx || !fatalMsg) return;
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      var pad = Math.round(view.bh * 0.06);
-      var fs = Math.max(14, Math.round(view.bh / 26));
-      ctx.fillStyle = 'rgba(120,10,18,0.92)';
-      ctx.fillRect(0, 0, view.bw, fs * 4.2);
+      var pad = Math.round(view.bh * 0.05);
+      var fs = Math.max(13, Math.round(view.bh / 30));
+      var lines = [];
+      var msg = '运行错误: ' + fatalMsg;
+      var perLine = Math.max(24, Math.floor((view.bw - pad * 2) / (fs * 0.58)));
+      while (msg.length && lines.length < 2) {
+        lines.push(msg.slice(0, perLine));
+        msg = msg.slice(perLine);
+      }
+      var frames = fatalStack.slice(0, 4);
+      var boxH = pad * 0.8 + lines.length * fs * 1.35 + frames.length * fs * 1.15 + pad;
+
+      ctx.fillStyle = 'rgba(120,10,18,0.94)';
+      ctx.fillRect(0, 0, view.bw, boxH);
       ctx.fillStyle = '#ffe3e3';
-      ctx.font = 'bold ' + fs + 'px sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      var line = fatalMsg.slice(0, 90);
-      ctx.fillText('运行错误: ' + line, pad, pad * 0.5);
+
+      var y = pad * 0.6;
+      ctx.font = 'bold ' + fs + 'px sans-serif';
+      for (var i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], pad, y);
+        y += fs * 1.35;
+      }
+      ctx.font = Math.round(fs * 0.78) + 'px sans-serif';
+      ctx.fillStyle = 'rgba(255,210,210,0.92)';
+      for (var j = 0; j < frames.length; j++) {
+        ctx.fillText(frames[j], pad, y);
+        y += fs * 1.15;
+      }
+      ctx.fillStyle = 'rgba(255,235,235,0.75)';
       ctx.font = Math.round(fs * 0.72) + 'px sans-serif';
-      ctx.fillText('errors=' + errCount + '  ' + view.sw + 'x' + view.sh + ' pr=' + view.pr, pad, pad * 0.5 + fs * 1.4);
+      ctx.fillText('errors=' + errCount + '  ' + view.sw + 'x' + view.sh + ' pr=' + view.pr, pad, y);
       ctx.textBaseline = 'alphabetic';
     } catch (e) { }
   }
@@ -975,7 +1030,7 @@ function metalCyl(x,y0,y1,w,c0,c1,c2){
    2. 输入
    ============================================================ */
 var keys = Object.create(null);
-var PREVENT = {Space:1,ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1,KeyJ:1,KeyQ:1,KeyE:1,KeyR:1,KeyP:1,KeyS:1,KeyW:1,KeyA:1,KeyD:1,KeyF:1,KeyZ:1,KeyX:1,KeyC:1};
+var PREVENT = {Space:1,ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1,KeyJ:1,KeyQ:1,KeyE:1,KeyR:1,KeyP:1,KeyS:1,KeyW:1,KeyA:1,KeyD:1,KeyF:1,KeyZ:1,KeyX:1,KeyC:1,ShiftLeft:1,ShiftRight:1};
 var jumpBuffer = 0, jumpHeld = false;
 var mouse = {x:W*0.7, y:H*0.5, down:false, active:false};
 var SET_KEY = 'steelPulseSetV1';
@@ -1014,6 +1069,7 @@ function applySettings(){
 }
 function canonicalKey(code){
   for(var k in SET.binds){ if(SET.binds[k] === code) return BIND_CANON[k]; }
+  if(code === 'ShiftRight') return 'ShiftLeft';
   return code;
 }
 function bindLabel(code){
@@ -1167,7 +1223,10 @@ canvas.addEventListener('mousemove', function(e){
   mouse.y = (e.clientY-r.top)/r.height*H;
   mouse.active = true;
 });
-canvas.addEventListener('mousedown', function(e){ if(e.button===0){ mouse.down = true; SFX.resume(); } });
+canvas.addEventListener('mousedown', function(e){
+  if(e.button===0){ mouse.down = true; SFX.resume(); }
+  else if(e.button===2){ e.preventDefault(); SFX.resume(); tryDash(); }
+});
 window.addEventListener('mouseup', function(e){ if(e.button===0) mouse.down = false; });
 canvas.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 window.addEventListener('blur', function(){
@@ -1278,7 +1337,8 @@ function goFullscreen(){
   bindHold('tFire', function(){ TOUCH.firing = true; mouse.down = true; SFX.resume(); },
     function(){ TOUCH.firing = false; mouse.down = false; });
   bindHold('tSwap', function(){ cycleWeapon(1); }, function(){});
-  for(var si=0; si<3; si++){
+  bindHold('tDash', function(){ tryDash(); }, function(){});
+  for(var si=0; si<4; si++){
     (function(k){
       bindHold('tS' + k, function(){ keys[SKILL_KEYS[k]] = true; },
         function(){ keys[SKILL_KEYS[k]] = false; });
@@ -1377,6 +1437,8 @@ var SFX = (function(){
     jump:function(){ tone(360,650,0.09,'sine',0.04); },
     dbl:function(){ tone(520,940,0.09,'triangle',0.04); },
     jet:function(){ noise(0.06,0.016,1800); },
+    dash:function(){ noise(0.12,0.05,1400); tone(520,180,0.12,'sawtooth',0.05); },
+    shieldHit:function(){ tone(760,260,0.16,'triangle',0.06); noise(0.1,0.04,900); },
     skillDrop:function(){ noise(0.4,0.06,2200); tone(220,880,0.18,'triangle',0.05);
       setTimeout(function(){ tone(880,1760,0.22,'triangle',0.05); },120);
       setTimeout(function(){ tone(1760,2400,0.3,'sine',0.04); },260); },
@@ -1921,25 +1983,34 @@ var run = {
   weapons:[], weaponIdx:0,
   gear:{hat:null,gloves:null,top:null,pants:null,boots:null},
   inventory:[], scrap:0,
-  skills:{jetpack:false},
-  skillSlots:[null,null,null],
+  skills:{jetpack:false, shield:false},
+  skillSlots:[null,null,null,null],
   lvl:1, xp:0, points:0,
   attr:{hp:0,dmg:0,spd:0,rate:0,eng:0,jump:0}
 };
 var SKILL_DEFS = {
-  jetpack:{id:'jetpack', name:'喷气背包', color:'#7dfaff', key:'KeyZ',
-    desc:'空中按住技能键喷气飞行，持续消耗能量'}
+  jetpack:{id:'jetpack', name:'喷气背包', color:'#7dfaff', key:'ShiftLeft',
+    desc:'空中按住技能键喷气飞行，持续消耗能量'},
+  shield:{id:'shield', name:'护盾', color:'#8fb4ff', key:'KeyZ',
+    desc:'按技能键开/关护盾，受击按伤害耗能，闲置缓慢耗能'}
 };
-var SKILL_KEYS = ['KeyZ','KeyX','KeyC'];
-var SKILL_KEY_LABELS = ['Z','X','C'];
+var SKILL_KEYS = ['KeyZ','KeyX','KeyC','ShiftLeft'];
+var SKILL_KEY_LABELS = ['Z','X','C','Shift'];
+var SKILL_TOUCH_LABELS = ['Z','X','C','⇧'];
 function skillSlotOf(id){
   if(!run || !run.skillSlots) return -1;
   return run.skillSlots.indexOf(id);
 }
 function equipSkill(id){
   if(!run || !hasSkill(id)) return false;
-  if(!run.skillSlots) run.skillSlots = [null,null,null];
+  if(!run.skillSlots) run.skillSlots = [null,null,null,null];
+  while(run.skillSlots.length < 4) run.skillSlots.push(null);
   if(run.skillSlots.indexOf(id) >= 0) return true;
+  var prefer = id === 'jetpack' ? 3 : -1;
+  if(prefer >= 0 && !run.skillSlots[prefer]){
+    run.skillSlots[prefer] = id;
+    return true;
+  }
   var free = run.skillSlots.indexOf(null);
   if(free < 0) return false;
   run.skillSlots[free] = id;
@@ -1966,7 +2037,7 @@ function grantSkill(id, source){
   if(!run || hasSkill(id) || !SKILL_DEFS[id]) return false;
   run.skills = run.skills || {};
   run.skills[id] = true;
-  if(player) player.jetpack = true;
+  if(player) player[id] = true;
   equipSkill(id);
   if(source && source !== 'shop'){
     skillFx = {t:150, max:150, id:id, source:source};
@@ -1976,7 +2047,7 @@ function grantSkill(id, source){
       particles.push({x:W/2+rand(-90,90), y:H/2+rand(-50,50), vx:rand(-6,6), vy:rand(-7,2),
         life:rand(30,90), max:90, s:rand(2,5.5), color:i%3===0?'#fff6c0':'#7dfaff', kind:'spark'});
     }
-    paSay(source === 'boss' ? 'PA：Boss 核心回收 —— 未登记模块已装载。' : 'PA：稀有模块信号 —— 检测到喷气背包。');
+    paSay(source === 'boss' ? 'PA：Boss 核心回收 —— ' + SKILL_DEFS[id].name + ' 已装载。' : 'PA：稀有模块信号 —— 检测到' + SKILL_DEFS[id].name + '。');
     SFX.skillDrop();
     var sIdx = skillSlotOf(id);
     toast((source === 'boss' ? 'Boss 掉落：' : '稀有掉落：') + SKILL_DEFS[id].name +
@@ -2546,7 +2617,10 @@ function makeBoss(type){
    ============================================================ */
 function makePlayer(){
   return {x:80, y:GY-38, w:26, h:38, vx:0, vy:0, onGround:false, onPlatform:false, drop:0,
-          coyote:0, jumps:0, face:1, jetpack:hasSkill('jetpack'), jetOn:false, jetEmpty:false, hp:run.hp, maxHp:maxHp(), energy:clamp(run.energy,0,100),
+          coyote:0, jumps:0, face:1, jetpack:hasSkill('jetpack'), jetOn:false, jetEmpty:false,
+          shield:hasSkill('shield'), shieldOn:false, shieldKeyDown:false, shieldFlash:0,
+          dashT:0, dashCd:0, dashDir:1,
+          hp:run.hp, maxHp:maxHp(), energy:clamp(run.energy,0,100),
           weapon:run.weapons[run.weaponIdx] ? run.weapons[run.weaponIdx].uid : 0,
           cd:0, muzzle:0, inv:0, anim:0, recoilT:0, part:null};
 }
@@ -2842,6 +2916,28 @@ function hurtPlayer(dmg, fromX){
   if(setTier('siege') >= 4) dmg *= 0.88;
   if(player.part && player.part.kind === 'shield') dmg *= 0.5;
   dmg = Math.max(1, Math.round(dmg));
+  if(player.shieldOn && player.energy > 0.5 && hasSkill('shield')){
+    var shieldCost = dmg * 2.4;
+    if(player.energy >= shieldCost){
+      player.energy = Math.max(0, player.energy - shieldCost);
+      player.shieldFlash = 20;
+      player.inv = 22;
+      shake = Math.max(shake, 7);
+      SFX.shieldHit();
+      for(var si=0;si<14;si++){
+        var sa = TAU * si/14;
+        particles.push({x:player.x+player.w/2+Math.cos(sa)*26, y:player.y+player.h/2+Math.sin(sa)*26,
+          vx:Math.cos(sa)*2.2, vy:Math.sin(sa)*2.2, life:rand(12,24), max:24, s:rand(1.6,3), color:'#9fc8ff', kind:'spark'});
+      }
+      return;
+    }
+    var absorbed = player.energy / 2.4;
+    dmg = Math.max(1, Math.round(dmg - absorbed));
+    player.energy = 0;
+    player.shieldOn = false;
+    player.shieldFlash = 20;
+    toast('护盾能量耗尽 · 冲击穿透');
+  }
   player.hp -= dmg;
   levelDamage += dmg;
   if(player.hp > 0 && player.hp <= maxHp()*0.3 && !level.paLow){
@@ -2880,6 +2976,23 @@ function die(){
   checkAchievements();
 }
 
+function tryDash(){
+  if(state !== 'playing' || !player || player.hp <= 0) return;
+  var P = player;
+  if(P.dashCd > 0) return;
+  if(P.energy < 6){ toast('能量不足 · 冲刺需要 6 点'); SFX.empty(); return; }
+  var dir = (keys.KeyA||keys.ArrowLeft) ? -1 : ((keys.KeyD||keys.ArrowRight) ? 1 : (P.face||1));
+  P.energy = Math.max(0, P.energy - 6);
+  P.dashT = 9; P.dashCd = 26; P.dashDir = dir; P.face = dir;
+  P.inv = Math.max(P.inv, 8);
+  shake = Math.max(shake, 4);
+  SFX.dash();
+  for(var i=0;i<10;i++){
+    particles.push({x:P.x+P.w/2+rand(-6,6), y:P.y+P.h/2+rand(-10,10),
+      vx:-dir*rand(1.5,4), vy:rand(-1.4,1.4), life:rand(8,18), max:18, s:rand(1.4,3.4),
+      color:i%3===0?'#ffd166':'#7dfaff', kind:'spark'});
+  }
+}
 function respawnPoint(){
   return {x:70, y:GY-140};
 }
@@ -2997,7 +3110,7 @@ function updatePlayer(){
   }
 
   var jetSlot = skillSlotOf('jetpack');
-  var jetHold = (jetSlot >= 0 && keys[SKILL_KEYS[jetSlot]]) || (TOUCH.on && jumpHeld);
+  var jetHold = (jetSlot >= 0 && keys[SKILL_KEYS[jetSlot]]);
   var jetActive = !!(P.jetpack && jetSlot >= 0 && jetHold && !P.onGround && P.energy > 0.01);
   P.jetOn = jetActive;
   if(jetActive){
@@ -3016,6 +3129,41 @@ function updatePlayer(){
     }
   }
   if(P.onGround || P.energy > 20) P.jetEmpty = false;
+
+  /* 护盾：按技能键开/关，开启后缓慢耗能，受击时在 hurtPlayer 里按伤害扣能 */
+  var shSlot = skillSlotOf('shield');
+  var shKey = shSlot >= 0 && !!keys[SKILL_KEYS[shSlot]];
+  if(shKey && !P.shieldKeyDown){
+    P.shieldKeyDown = true;
+    if(P.shield){
+      if(P.shieldOn){
+        P.shieldOn = false; toast('护盾关闭'); SFX.empty();
+      } else if(P.energy > 6){
+        P.shieldOn = true; toast('护盾展开 · 能量持续消耗'); SFX.equip();
+      } else {
+        toast('能量不足 · 护盾无法展开'); SFX.empty();
+      }
+    }
+  } else if(!shKey) P.shieldKeyDown = false;
+  if(shSlot < 0 && P.shieldOn) P.shieldOn = false;
+  if(P.shieldOn){
+    P.energy = Math.max(0, P.energy - 0.055);
+    if(P.energy <= 0){ P.shieldOn = false; toast('护盾能量耗尽'); SFX.empty(); }
+  }
+  if(P.shieldFlash > 0) P.shieldFlash--;
+
+  /* 冲刺：右键 / 触屏「冲」，消耗 6 点能量，短促位移 */
+  if(P.dashT > 0){
+    P.dashT--;
+    P.vx = P.dashDir * 10.5;
+    P.vy = 0;
+    if(tick % 2 === 0){
+      particles.push({x:P.x+P.w/2-P.dashDir*10+rand(-3,3), y:P.y+P.h/2+rand(-9,9),
+        vx:-P.dashDir*rand(1,3), vy:rand(-0.6,0.6), life:rand(8,16), max:16, s:rand(1.4,3.2),
+        color:Math.random()<0.4?'#ffd166':'#7dfaff', kind:'spark'});
+    }
+  }
+  if(P.dashCd > 0) P.dashCd--;
   P.vy += 0.66;
   if(down && !P.onGround) P.vy += 0.95;
   if(!jumpHeld && P.vy < -4.6) P.vy = -4.6;
@@ -3610,6 +3758,9 @@ function bossDie(){
     quickGear = bossDrops[0].uid; quickGearT = 900;
     toast('Boss 掉落：' + RARITY[bossDrops[0].rarity].n + ' ' + bossDrops[0].name + ' · 按 F 装备');
   }
+  if(!hasSkill('shield') && levelIndex === 4){
+    grantSkill('shield', 'boss');
+  }
   if(!hasSkill('jetpack') && (levelIndex === 9 || Math.random() < 0.008)){
     grantSkill('jetpack', 'boss');
   }
@@ -4047,13 +4198,13 @@ function updateTouchSkills(){
   var sig = (run.skillSlots || []).join(',');
   if(host.getAttribute('data-sig') === sig) return;
   host.setAttribute('data-sig', sig);
-  for(var i=0;i<3;i++){
+  for(var i=0;i<4;i++){
     var b = document.getElementById('tS' + i);
     if(!b) continue;
     var id = run.skillSlots ? run.skillSlots[i] : null;
     var def = id ? SKILL_DEFS[id] : null;
     if(def) b.classList.remove('empty'); else b.classList.add('empty');
-    b.textContent = def ? (def.name.length > 2 ? def.name.slice(0,2) : def.name) : SKILL_KEY_LABELS[i];
+    b.textContent = def ? (def.name.length > 2 ? def.name.slice(0,2) : def.name) : SKILL_TOUCH_LABELS[i];
   }
 }
 function updateObjective(){
@@ -4521,34 +4672,41 @@ function levelClear(){
 
   if(levelIndex >= LEVEL_DEFS.length-1){
     state = 'victory';
-    if(run.daily){
-      recordDaily(true, run.runScore);
-    } else {
-      profile.clears++;
-      if(diffKey === 'hard') profile.hardClears++;
-      if(!profile.bestTime || run.runTime < profile.bestTime) profile.bestTime = run.runTime;
-      writeProfile();
-      checkAchievements();
-    }
-    document.getElementById('victoryStats').innerHTML =
-      '<div><span>总得分</span><b>' + run.runScore + '</b></div>' +
-      '<div><span>总用时</span><b>' + run.runTime.toFixed(1) + ' s</b></div>' +
-      '<div><span>等级</span><b>Lv.' + run.lvl + '</b></div>' +
-      '<div><span>武器 / 装备</span><b>' + run.weapons.length + ' / ' + run.inventory.length + '</b></div>';
     showScreen('victory');
-    celebrateVictory();
-    SFX.win();
-    BGM.stop();
+    try{
+      if(run.daily){
+        recordDaily(true, run.runScore);
+      } else {
+        profile.clears++;
+        if(diffKey === 'hard') profile.hardClears++;
+        if(!profile.bestTime || run.runTime < profile.bestTime) profile.bestTime = run.runTime;
+        writeProfile();
+        checkAchievements();
+      }
+      document.getElementById('victoryStats').innerHTML =
+        '<div><span>总得分</span><b>' + run.runScore + '</b></div>' +
+        '<div><span>总用时</span><b>' + run.runTime.toFixed(1) + ' s</b></div>' +
+        '<div><span>等级</span><b>Lv.' + run.lvl + '</b></div>' +
+        '<div><span>武器 / 装备</span><b>' + run.weapons.length + ' / ' + run.inventory.length + '</b></div>';
+      celebrateVictory();
+    }catch(err){
+      try{ console.error('[STEEL PULSE] victory ui error', err); }catch(e2){}
+    }
+    try{ SFX.win(); BGM.stop(); }catch(e3){}
     return;
   }
 
-  var rank = calcRank();
-  document.getElementById('clearEyebrow').textContent = 'STAGE ' + (levelIndex+1) + ' CLEAR';
-  document.getElementById('clearName').textContent = LEVEL_DEFS[levelIndex].n + ' · ' + LEVEL_DEFS[levelIndex].s;
-  document.getElementById('clearRank').textContent = rank;
-  fillStats('clearStats', '<div><span>评级</span><b>' + rank + '</b></div>' + objectiveResultHTML());
   showScreen('clear');
-  SFX.win();
+  try{
+    var rank = calcRank();
+    document.getElementById('clearEyebrow').textContent = 'STAGE ' + (levelIndex+1) + ' CLEAR';
+    document.getElementById('clearName').textContent = LEVEL_DEFS[levelIndex].n + ' · ' + LEVEL_DEFS[levelIndex].s;
+    document.getElementById('clearRank').textContent = rank;
+    fillStats('clearStats', '<div><span>评级</span><b>' + rank + '</b></div>' + objectiveResultHTML());
+  }catch(err){
+    try{ console.error('[STEEL PULSE] clear ui error', err); }catch(e2){}
+  }
+  try{ SFX.win(); }catch(e3){}
 }
 
 function loadLevel(idx){
@@ -4586,7 +4744,7 @@ function startRun(idx, dailyKey){
   run = {levelIndex:idx, hp:100, energy:100, score:0, runScore:0, runTime:0,
     weapons:[makeWeapon(0), makeWeapon(1), makeWeapon(2)], weaponIdx:0,
     gear:{hat:null,gloves:null,top:null,pants:null,boots:null}, inventory:[], scrap:0,
-    skills:{jetpack:false}, skillSlots:[null,null,null],
+    skills:{jetpack:false, shield:false}, skillSlots:[null,null,null,null],
     daily:dailyKey || null,
     lvl:1, xp:0, points:0, attr:{hp:0,dmg:0,spd:0,rate:0,eng:0,jump:0}};
   run.hp = maxHp();
@@ -4700,8 +4858,8 @@ function snapshot(){
     hp:player ? player.hp : run.hp, energy:player ? player.energy : run.energy,
     px:player ? player.x : 80, py:player ? player.y : GY-38,
     score:score, runScore:run.runScore, runTime:run.runTime, scrap:run.scrap,
-    skills:{jetpack:hasSkill('jetpack')},
-    skillSlots:(run.skillSlots||[]).slice(0,3),
+    skills:{jetpack:hasSkill('jetpack'), shield:hasSkill('shield')},
+    skillSlots:(run.skillSlots||[]).slice(0,4),
     weapons:run.weapons.map(serializeWeapon), weaponIdx:run.weaponIdx,
     gear:{hat:serializeGear(run.gear.hat),gloves:serializeGear(run.gear.gloves),top:serializeGear(run.gear.top),
           pants:serializeGear(run.gear.pants),boots:serializeGear(run.gear.boots)},
@@ -4736,9 +4894,15 @@ function loadSlot(i){
   run.attr = s.attr || {hp:0,dmg:0,spd:0,rate:0,eng:0,jump:0};
   run.runScore = s.runScore||0; run.runTime = s.runTime||0;
   run.scrap = s.scrap||0;
-  run.skills = {jetpack: !!(s.skills && s.skills.jetpack)};
-  run.skillSlots = (s.skillSlots && s.skillSlots.length === 3) ? s.skillSlots.slice(0,3) : [null,null,null];
-  if(!s.skillSlots && run.skills.jetpack) run.skillSlots[0] = 'jetpack';
+  run.skills = {jetpack: !!(s.skills && s.skills.jetpack), shield: !!(s.skills && s.skills.shield)};
+  var _slots = (s.skillSlots && s.skillSlots.length >= 3) ? s.skillSlots.slice(0,4) : [null,null,null,null];
+  while(_slots.length < 4) _slots.push(null);
+  run.skillSlots = _slots;
+  if(!s.skillSlots && run.skills.jetpack) run.skillSlots[3] = 'jetpack';
+  if(run.skillSlots.indexOf('jetpack') < 0 && run.skills.jetpack){
+    if(!run.skillSlots[3]) run.skillSlots[3] = 'jetpack';
+    else { var _jf = run.skillSlots.indexOf(null); if(_jf >= 0) run.skillSlots[_jf] = 'jetpack'; }
+  }
   if(s.unlocked) { save.unlocked = Math.max(save.unlocked, s.unlocked); writeSave(); }
   loadLevel(clamp(s.level|0,0,19));
   if(player){
@@ -4817,9 +4981,9 @@ function renderSkillBox(){
   }
   var owned = [];
   for(var k in SKILL_DEFS){ if(hasSkill(k)) owned.push(k); }
-  var h = '<div class="panelHead sub"><span>技能模块 · Z / X / C</span><span>' +
+  var h = '<div class="panelHead sub"><span>技能模块 · Z / X / C / Shift</span><span>' +
     owned.length + ' 个已装载</span></div><div class="skillRow">';
-  for(var i=0;i<3;i++){
+  for(var i=0;i<4;i++){
     var id = run.skillSlots[i];
     var def = id ? SKILL_DEFS[id] : null;
     var tgt = (skillSel && run.skillSlots[i] !== skillSel) ? ' target' : '';
@@ -4828,7 +4992,7 @@ function renderSkillBox(){
   }
   h += '</div><div class="skillOwn">';
   if(!owned.length){
-    h += '<span class="wchipEmpty">尚未获得技能模块 · 第 10 关 Boss 必掉</span>';
+    h += '<span class="wchipEmpty">尚未获得技能模块 · 第 5 关 Boss 必掉护盾，第 10 关 Boss 必掉喷气背包</span>';
   } else {
     owned.forEach(function(id){
       var on = run.skillSlots.indexOf(id) >= 0;
@@ -4847,7 +5011,7 @@ function renderSkillBox(){
         skillSel = (skillSel === id) ? null : id;
         SFX.equip();
         renderChar();
-        if(skillSel){ toast('已选中 ' + SKILL_DEFS[skillSel].name + ' · 点击 Z / X / C 槽位放置'); }
+        if(skillSel){ toast('已选中 ' + SKILL_DEFS[skillSel].name + ' · 点击 Z / X / C / Shift 槽位放置'); }
       });
     })(chips[c]);
   }
@@ -7522,6 +7686,25 @@ function drawWeaponShape(w, P){
   if(w && w.mods && w.mods.length >= 3) glowCircle(6,0,9,'rgba(255,209,102,0.3)');
 }
 
+function drawShieldFx(){
+  if(!player || !player.shieldOn) return;
+  var P = player, cx = P.x+P.w/2, cy = P.y+P.h/2;
+  var pulse = 0.5 + Math.sin(tick*0.18)*0.16 + (P.shieldFlash > 0 ? 0.18 : 0);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = 'rgba(140,190,255,' + pulse.toFixed(3) + ')';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(cx, cy, 26 + Math.sin(tick*0.12)*1.5, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(90,140,255,' + (pulse*0.55).toFixed(3) + ')';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(cx, cy, 21, 0, TAU); ctx.stroke();
+  for(var i=0;i<6;i++){
+    var a = tick*0.03 + i*TAU/6;
+    ctx.fillStyle = 'rgba(190,220,255,' + (0.25 + pulse*0.25).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a)*26, cy + Math.sin(a)*26, 1.6, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
 function drawPlayer(){
   if(!player || state === 'dying') return;
   var P = player;
@@ -8146,7 +8329,7 @@ function drawSkillIcons(){
   var x0 = 12, y0 = 128, size = 34, gap = 8;
   var ratio = player ? clamp(player.energy/100, 0, 1) : 1;
   var ready = !player || player.energy > 0.01;
-  for(var s=0;s<3;s++){
+  for(var s=0;s<4;s++){
     var id = run.skillSlots[s];
     var def = id ? (SKILL_DEFS[id] || {name:id, color:'#9ffcff'}) : null;
     var bx = x0 + s*(size+gap);
@@ -8176,6 +8359,16 @@ function drawSkillIcons(){
       ctx.beginPath();
       ctx.moveTo(bx+size/2-3, y0+23); ctx.lineTo(bx+size/2+3, y0+23);
       ctx.lineTo(bx+size/2, y0+28); ctx.closePath(); ctx.fill();
+    } else if(id === 'shield'){
+      ctx.fillStyle = ready ? '#d6e4ff' : '#8fa8b6';
+      ctx.beginPath();
+      ctx.moveTo(bx+size/2, y0+9);
+      ctx.lineTo(bx+size-9, y0+14);
+      ctx.lineTo(bx+size-11, y0+23);
+      ctx.quadraticCurveTo(bx+size/2, y0+30, bx+11, y0+23);
+      ctx.lineTo(bx+9, y0+14);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = ready ? '#8fb4ff' : '#5b7284'; ctx.lineWidth = 1.2; ctx.stroke();
     } else {
       ctx.fillStyle = def.color || '#9ffcff';
       ctx.font = '800 13px ' + font; ctx.textAlign = 'center';
@@ -8185,6 +8378,12 @@ function drawSkillIcons(){
     if(player && player.jetOn && id === 'jetpack'){
       ctx.globalAlpha = 0.55 + Math.sin(tick*0.3)*0.4;
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+      rrect(bx-2, y0-2, size+4, size+4, 10); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    if(player && player.shieldOn && id === 'shield'){
+      ctx.globalAlpha = 0.55 + Math.sin(tick*0.3)*0.4;
+      ctx.strokeStyle = '#8fb4ff'; ctx.lineWidth = 3;
       rrect(bx-2, y0-2, size+4, size+4, 10); ctx.stroke();
       ctx.globalAlpha = 1;
     }
@@ -8370,7 +8569,7 @@ function drawSkillFx(){
   ctx.font = '900 36px ' + FONT_UI; ctx.fillStyle = '#e9ffff';
   ctx.fillText(def.name, x+20, y+78);
   ctx.font = '600 11px ' + FONT_UI; ctx.fillStyle = 'rgba(190,225,240,0.8)';
-  ctx.fillText('空中按住跳跃键 · 持续消耗能量', x+20, y+102);
+  ctx.fillText('按住技能键 · 持续消耗能量', x+20, y+102);
   ctx.font = '700 10px ' + FONT_UI; ctx.fillStyle = '#ffd166';
   ctx.fillText(skillFx.source === 'boss' ? 'Boss 核心回收 · 已装载' : '稀有信号 · 已装载', x+20, y+126);
   ctx.strokeStyle = 'rgba(255,209,102,.5)'; ctx.beginPath();
@@ -8403,6 +8602,7 @@ function render(){
   drawBoss();
   drawMines();
   drawPlayer();
+  drawShieldFx();
   drawLevelPillar();
   drawBullets();
   drawEffects();
@@ -8413,6 +8613,11 @@ function render(){
   drawVignette();
 
   if(state === 'playing' || state === 'paused' || state === 'dying') drawHUD();
+  if(state === 'clear' || state === 'victory'){
+    var _want = (state === 'victory' || levelIndex >= LEVEL_DEFS.length-1) ? 'victory' : 'clear';
+    var _el = document.getElementById(screens[_want]);
+    if(_el && !_el.classList.contains('show')) showScreen(_want);
+  }
   if(achPopup) drawAchPopup();
   if(state === 'playing' || state === 'paused') drawPA();
   if(state === 'playing') drawGearPrompt();
@@ -8528,10 +8733,10 @@ if(document.getElementById('saveInfo')){
 var TUT_KEY = 'steelPulseTutV1';
 var tutStartFlag = false, tutIdx = 0;
 var TUT_STEPS = [
-  {t:'移动与跳跃', b:'用 A / D 或 ← / → 左右移动，按 空格 跳跃；空中可二段跳。移动端用左侧摇杆与「跳」键。', k:['A / D 移动','空格 跳跃']},
+  {t:'移动与跳跃', b:'用 A / D 或 ← / → 左右移动，按 空格 跳跃；空中可二段跳。右键冲刺（耗能 6）；移动端用左侧摇杆与「跳 / 冲」键。', k:['A / D 移动','空格 跳跃','右键 冲刺']},
   {t:'开火与换枪', b:'按住 J 或鼠标左键开火，按 Q 或数字键切换武器。武器可在合成台融合强化。', k:['J 开火','Q 换枪']},
   {t:'拾取与装备', b:'走到地面装备/武器上会提示，按 F 拾取或装备；靠近商店或合成台按 F 交互。', k:['F 拾取 / 交互']},
-  {t:'技能模块', b:'获得技能后可在机库把技能分配到 Z / X / C 三档，游戏中按住对应键触发（如喷气背包飞行）。', k:['Z / X / C 技能']},
+  {t:'技能模块', b:'获得技能后可在机库把技能分配到 Z / X / C / Shift 四档；喷气背包默认 Shift，按住飞行；护盾按一下开/关。', k:['Z / X / C / Shift 技能']},
   {t:'清场开门 · 通关', b:'每关需清空所有敌人（Boss 关击破 Boss）后，右侧出口才能解锁，走进出口即可通关。', k:['清场 → 出口']}
 ];
 function tutSeen(){ try{ return localStorage.getItem(TUT_KEY) === '1'; }catch(e){ return false; } }
@@ -8573,6 +8778,20 @@ if(tutorialBtn) tutorialBtn.addEventListener('click', function(){ openTutorial(f
 
 /* ---------- v2.3 首页更新日志 ---------- */
 var VERSION_LOG = [
+  {v:'v2.11', d:'2026-12-06', items:[
+    '跳跃与喷气分离：跳跃不再触发喷气，喷气只由技能键控制',
+    '新增第 4 技能键 Shift，喷气背包默认装入 Shift，可在机库改配',
+    '右键冲刺：消耗 6 点能量，初始可用；移动端新增「冲」键',
+    '新增护盾技能：第 5 关 Boss 必掉，开/关切换，受击按伤害耗能、闲置缓慢耗能',
+    '修复通关后胜利界面不可见：胜利层改为绝对定位覆盖舞台']},
+  {v:'v2.10', d:'2026-12-06', items:[
+    '全局隐藏滚动条：机库中栏、整页滚动、背包与属性列表不再出现浅色白条',
+    '滚动能力保留，滚轮 / 触摸拖动照常',
+    '版本动态面板同步去掉细滚动条，改用边缘渐隐提示']},
+  {v:'v2.9', d:'2026-12-06', items:[
+    '首页新增常驻「版本动态」面板，更新日志不用点开就能看到',
+    '按版本分组展示改动，最新版本带「最新」标记，面板内部可滚动',
+    '移除「更新日志 ▾」折叠按钮，标题栏直接显示当前版本号']},
   {v:'v2.8', d:'2026-12-06', items:[
     '机库按舞台缩放比自动切换三栏 / 双栏 / 单栏，窄屏不再挤压重叠',
     '窄屏内容超高改为整页滚动，标题与可用点数滚动时固定可见',
@@ -8620,23 +8839,23 @@ function renderVerLog(){
   var host = document.getElementById('verLog');
   if(!host) return;
   var h = '';
-  VERSION_LOG.forEach(function(e){
-    h += '<div class="vEntry"><div class="vHead">' + e.v + '<span class="vDate">' + e.d + '</span></div><ul>';
+  VERSION_LOG.forEach(function(e, i){
+    h += '<div class="vEntry' + (i === 0 ? ' latest' : '') + '"><div class="vHead">' +
+      '<span class="vTag">' + e.v + '</span>' +
+      (i === 0 ? '<span class="vNew">最新</span>' : '') +
+      '<span class="vDate">' + e.d + '</span></div><ul>';
     e.items.forEach(function(it){ h += '<li>' + it + '</li>'; });
     h += '</ul></div>';
   });
   host.innerHTML = h;
+  host.scrollTop = 0;
+  var cur = document.getElementById('logCur');
+  if(cur) cur.textContent = VERSION_LOG[0].v;
+  var cnt = document.getElementById('logCount');
+  if(cnt) cnt.textContent = VERSION_LOG.length;
+  var tlVer = document.getElementById('tlVer');
+  if(tlVer) tlVer.textContent = VERSION_LOG[0].v;
 }
-function toggleVerLog(){
-  var p = document.getElementById('verLog'), b = document.getElementById('verLogBtn');
-  if(!p || !b) return;
-  var open = p.classList.toggle('open');
-  b.classList.toggle('open', open);
-  p.setAttribute('aria-hidden', open ? 'false' : 'true');
-  var car = b.querySelector('.caret');
-  if(car) car.textContent = open ? '▴' : '▾';
-}
-document.getElementById('verLogBtn').addEventListener('click', toggleVerLog);
 renderVerLog();
 
 buildLevelGrid();

@@ -76,16 +76,20 @@ function fakeNode() {
     playbackRate: fakeParam(1), buffer: null, loop: false, type: ''
   };
 }
-// 故意不实现 createDynamicsCompressor / createDelay，模拟抖音真机缺失节点的情况
+// 故意不实现 createDynamicsCompressor / createDelay，且节点不带 gain/frequency 等参数，
+// 模拟抖音真机上「节点残缺」的最坏情况
+function bareNode() {
+  return { connect(t) { return t; }, disconnect() { } };
+}
 const fakeAC = {
   currentTime: 0,
   sampleRate: 44100,
   state: 'running',
-  destination: fakeNode(),
-  createGain: () => fakeNode(),
-  createOscillator: () => fakeNode(),
-  createBufferSource: () => fakeNode(),
-  createBiquadFilter: () => fakeNode(),
+  destination: bareNode(),
+  createGain: () => bareNode(),
+  createOscillator: () => bareNode(),
+  createBufferSource: () => bareNode(),
+  createBiquadFilter: () => bareNode(),
   createBuffer: (ch, len, rate) => ({ length: len, sampleRate: rate, getChannelData: () => new Float32Array(len) }),
   resume() { }
 };

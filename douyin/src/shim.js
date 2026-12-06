@@ -302,6 +302,28 @@ var SP_SHIM = (function () {
     return node;
   }
 
+  // 真机返回的音频节点可能连 AudioParam 都没挂（gain/frequency 为 undefined），
+  // 这里统一补一层：缺什么参数就补哑参数，缺 start/stop 就补空函数。
+  function normalizeNode(n, a) {
+    if (!n) return fallbackNode(a);
+    var params = ['gain', 'frequency', 'detune', 'Q', 'threshold', 'knee', 'ratio', 'attack', 'release', 'delayTime', 'playbackRate'];
+    for (var i = 0; i < params.length; i++) {
+      var k = params[i], v = null;
+      try { v = n[k]; } catch (e) { v = null; }
+      if (!v || typeof v !== 'object' || typeof v.value === 'undefined') {
+        var def = (k === 'frequency') ? 440 : (k === 'Q' ? 1 : 0);
+        try { n[k] = dummyParam(def); } catch (e) { }
+      }
+    }
+    if (typeof n.start !== 'function') { try { n.start = function () { }; } catch (e) { } }
+    if (typeof n.stop !== 'function') { try { n.stop = function () { }; } catch (e) { } }
+    if (typeof n.disconnect !== 'function') { try { n.disconnect = function () { }; } catch (e) { } }
+    if (typeof n.connect !== 'function') {
+      return fallbackNode(a);
+    }
+    return n;
+  }
+
   // 抖音真机的 WebAudio 只实现了部分节点（例如缺 createDynamicsCompressor），
   // 这里包一层：有原生实现就用原生，没有就用等价替代，保证引擎的音频初始化链路不炸。
   function compatAudio(a) {
@@ -322,10 +344,11 @@ var SP_SHIM = (function () {
     ['createGain', 'createOscillator', 'createBufferSource', 'createBiquadFilter',
       'createDynamicsCompressor', 'createDelay'].forEach(function (k) {
         f[k] = function (arg) {
+          var n = null;
           try {
-            if (a && typeof a[k] === 'function') return a[k](arg);
-          } catch (e) { }
-          return fallbackNode(a);
+            if (a && typeof a[k] === 'function') n = a[k](arg);
+          } catch (e) { n = null; }
+          return normalizeNode(n, a);
         };
       });
     f.createBuffer = function (ch, len, rate) {
@@ -396,11 +419,22 @@ var SP_SHIM = (function () {
 
   var errCount = 0;
   var fatalMsg = '';
+  var fatalStack = [];
   function reportError(e) {
     errCount++;
     var msg = '';
     try { msg = String(e && (e.message || e)); } catch (e2) { msg = 'unknown'; }
     if (!fatalMsg) fatalMsg = msg;
+    if (!fatalStack.length) {
+      try {
+        var raw = String((e && e.stack) || '');
+        fatalStack = raw.split('\n')
+          .map(function (s) { return s.trim(); })
+          .filter(function (s) { return s.indexOf('at ') === 0; })
+          .slice(0, 4)
+          .map(function (s) { return s.replace(/https?:\/\/[^\s)]+/g, '').slice(0, 76); });
+      } catch (e3) { }
+    }
     if (errCount <= 3 || errCount % 120 === 0) {
       try { console.error('[STEEL PULSE] 运行异常', e && (e.stack || e.message || e)); } catch (e2) { }
     }
@@ -411,18 +445,39 @@ var SP_SHIM = (function () {
     if (!ctx || !fatalMsg) return;
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      var pad = Math.round(view.bh * 0.06);
-      var fs = Math.max(14, Math.round(view.bh / 26));
-      ctx.fillStyle = 'rgba(120,10,18,0.92)';
-      ctx.fillRect(0, 0, view.bw, fs * 4.2);
+      var pad = Math.round(view.bh * 0.05);
+      var fs = Math.max(13, Math.round(view.bh / 30));
+      var lines = [];
+      var msg = '运行错误: ' + fatalMsg;
+      var perLine = Math.max(24, Math.floor((view.bw - pad * 2) / (fs * 0.58)));
+      while (msg.length && lines.length < 2) {
+        lines.push(msg.slice(0, perLine));
+        msg = msg.slice(perLine);
+      }
+      var frames = fatalStack.slice(0, 4);
+      var boxH = pad * 0.8 + lines.length * fs * 1.35 + frames.length * fs * 1.15 + pad;
+
+      ctx.fillStyle = 'rgba(120,10,18,0.94)';
+      ctx.fillRect(0, 0, view.bw, boxH);
       ctx.fillStyle = '#ffe3e3';
-      ctx.font = 'bold ' + fs + 'px sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      var line = fatalMsg.slice(0, 90);
-      ctx.fillText('运行错误: ' + line, pad, pad * 0.5);
+
+      var y = pad * 0.6;
+      ctx.font = 'bold ' + fs + 'px sans-serif';
+      for (var i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], pad, y);
+        y += fs * 1.35;
+      }
+      ctx.font = Math.round(fs * 0.78) + 'px sans-serif';
+      ctx.fillStyle = 'rgba(255,210,210,0.92)';
+      for (var j = 0; j < frames.length; j++) {
+        ctx.fillText(frames[j], pad, y);
+        y += fs * 1.15;
+      }
+      ctx.fillStyle = 'rgba(255,235,235,0.75)';
       ctx.font = Math.round(fs * 0.72) + 'px sans-serif';
-      ctx.fillText('errors=' + errCount + '  ' + view.sw + 'x' + view.sh + ' pr=' + view.pr, pad, pad * 0.5 + fs * 1.4);
+      ctx.fillText('errors=' + errCount + '  ' + view.sw + 'x' + view.sh + ' pr=' + view.pr, pad, y);
       ctx.textBaseline = 'alphabetic';
     } catch (e) { }
   }
