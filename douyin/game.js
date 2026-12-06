@@ -186,21 +186,67 @@ var SP_SHIM = (function () {
   if (canvas) {
     try { canvas.width = bw; canvas.height = bh; } catch (e) { }
   }
-  var ctx = canvas ? canvas.getContext('2d') : null;
+  var rawCtx = canvas ? canvas.getContext('2d') : null;
 
-  // 真机 canvas 实现偶尔缺少 ellipse（模拟器有），缺了就补一个基于 arc + 变换的等价实现
-  if (ctx && typeof ctx.ellipse !== 'function') {
-    try {
-      ctx.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) {
-        this.save();
-        this.translate(x, y);
-        this.rotate(rot || 0);
-        this.scale(rx > 0 ? rx : 0.0001, ry > 0 ? ry : 0.0001);
-        this.arc(0, 0, 1, a0 || 0, a1 == null ? Math.PI * 2 : a1, !!ccw);
-        this.restore();
+  // 引擎默认按自己的 dpr 把 960×540 铺满缓冲区，界面层却按「居中留边」绘制，两边会错位。
+  // 原生 ctx 的 setTransform 在真机上未必可写，所以这里做一层转发：只改写 setTransform，
+  // 其余属性和方法原样转发，保证引擎与界面层用同一套坐标系。
+  var fitScale = Math.min(bw / 960, bh / 540);
+  var fitOx = Math.round((bw - 960 * fitScale) / 2);
+  var fitOy = Math.round((bh - 540 * fitScale) / 2);
+  var inHook = false;
+
+  function wrapCtx(native) {
+    var w = {};
+    var i;
+    var props = ['canvas', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin',
+      'miterLimit', 'lineDashOffset', 'font', 'textAlign', 'textBaseline', 'direction',
+      'globalAlpha', 'globalCompositeOperation', 'shadowBlur', 'shadowColor',
+      'shadowOffsetX', 'shadowOffsetY', 'imageSmoothingEnabled', 'imageSmoothingQuality', 'filter'];
+    for (i = 0; i < props.length; i++) {
+      (function (k) {
+        try {
+          Object.defineProperty(w, k, {
+            get: function () { return native[k]; },
+            set: function (v) { native[k] = v; },
+            configurable: true
+          });
+        } catch (e) { }
+      })(props[i]);
+    }
+    var methods = ['save', 'restore', 'scale', 'rotate', 'translate', 'transform', 'resetTransform',
+      'createLinearGradient', 'createRadialGradient', 'createPattern', 'clearRect', 'fillRect',
+      'strokeRect', 'beginPath', 'closePath', 'moveTo', 'lineTo', 'bezierCurveTo',
+      'quadraticCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'fill', 'stroke', 'clip',
+      'isPointInPath', 'isPointInStroke', 'fillText', 'strokeText', 'measureText', 'drawImage',
+      'createImageData', 'getImageData', 'putImageData', 'setLineDash', 'getLineDash'];
+    for (i = 0; i < methods.length; i++) {
+      (function (k) {
+        if (typeof native[k] !== 'function') return;
+        w[k] = function () { return native[k].apply(native, arguments); };
+      })(methods[i]);
+    }
+    w.setTransform = function (a, b, c, d, e, f) {
+      if (!inHook && b === 0 && c === 0 && e === 0 && f === 0 && a > 0 && a === d && a !== 1) {
+        return native.setTransform(fitScale, 0, 0, fitScale, fitOx, fitOy);
+      }
+      return native.setTransform(a, b, c, d, e, f);
+    };
+    // 真机 canvas 偶尔缺 ellipse，缺了就用「变换 + arc」等价实现
+    if (typeof native.ellipse !== 'function') {
+      w.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) {
+        w.save();
+        w.translate(x, y);
+        w.rotate(rot || 0);
+        w.scale(rx > 0 ? rx : 0.0001, ry > 0 ? ry : 0.0001);
+        w.arc(0, 0, 1, a0 || 0, a1 == null ? Math.PI * 2 : a1, !!ccw);
+        w.restore();
       };
-    } catch (e) { }
+    }
+    return w;
   }
+
+  var ctx = rawCtx ? wrapCtx(rawCtx) : null;
 
   var registry = {};
   function getEl(id) {
@@ -215,11 +261,12 @@ var SP_SHIM = (function () {
     };
     Object.defineProperty(gameEl, 'width', {
       get: function () { return canvas.width; },
-      set: function (v) { canvas.width = v; }
+      // 引擎会按自己的 dpr 改写缓冲区（会把画面拉成非等比），这里只接受等于屏幕缓冲区的值
+      set: function (v) { if (Math.abs(v - bw) < 0.6) canvas.width = Math.round(v); }
     });
     Object.defineProperty(gameEl, 'height', {
       get: function () { return canvas.height; },
-      set: function (v) { canvas.height = v; }
+      set: function (v) { if (Math.abs(v - bh) < 0.6) canvas.height = Math.round(v); }
     });
     registry.game = gameEl;
   }
@@ -414,9 +461,13 @@ var SP_SHIM = (function () {
   var hooks = { pre: null, post: null };
   function rafWrap(cb) {
     return nativeRAF(function (t) {
+      inHook = true;
       if (hooks.pre) { try { hooks.pre(t); } catch (e) { reportError(e); } }
+      inHook = false;
       try { cb(t); } catch (e) { reportError(e); }
+      inHook = true;
       if (hooks.post) { try { hooks.post(t); } catch (e) { reportError(e); } }
+      inHook = false;
       drawFatal();
     });
   }
@@ -492,7 +543,17 @@ var SP_SHIM = (function () {
   var byTouch = {};           // touchId -> hit（按住类）
   var pendingClick = {};      // touchId -> hit（点击类）
 
-  function setHits(list) { hits = list || []; }
+  function setHits(list) {
+    hits = list || [];
+    // 把命中区域的屏幕矩形同步给对应元素：引擎的摇杆逻辑靠 getBoundingClientRect 算位移中心，
+    // 没有真实矩形时它会退化成「永远满量程」，角色会一直朝一个方向跑。
+    for (var i = 0; i < hits.length; i++) {
+      var h = hits[i];
+      if (!h || !h.id) continue;
+      var el = getEl(h.id);
+      el._rect = { left: h.x, top: h.y, width: h.w, height: h.h, right: h.x + h.w, bottom: h.y + h.h };
+    }
+  }
 
   function inside(h, x, y) {
     return x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h;
@@ -4368,20 +4429,68 @@ function codexEntry(){
 
 function codexEnemy(it){
   var e = {type:it.id, x:-it.w/2, y:-it.h/2, w:it.w, h:it.h, flash:0, hp:1, maxHp:1,
-    t:tick*0.7, anim:tick*0.09, aim:-0.45, dir:1, charge:0, elite:false};
-  if(it.anchor === 'bottom'){ e.y = -it.h; }
-  if(it.id === 'sentry'){ e.anim = tick*0.1; }
+    t:codexClock*0.9, anim:codexClock*0.15, aim:-0.32, dir:1, charge:0, elite:false,
+    blink:0, burst:0, cd:60, angle:0.6, open:1, shield:1, armed:0, barrel:0, core:1, walk:0};
+  if(it.anchor === 'bottom'){ e.y = -it.h; e.aim = -0.42; }
+  if(it.id === 'sentry'){ e.anim = codexClock*0.18; }
+  if(it.id === 'sniper'){ e.charge = 0.55; }
+  if(it.id === 'spitter'){ e.open = 1.4; }
+  if(it.id === 'orbiter'){ e.angle = codexClock*0.14; }
+  if(it.id === 'turret'){ e.aim = -0.52; }
+  if(it.id === 'gunship'){ e.burst = 6; }
   return e;
 }
 
 function codexBoss(it){
-  var b = {type:it.boss, x:-it.w/2, y:0, w:it.w, h:it.h, flash:0, dead:false,
-    press:0, anim:tick*0.06, t:0};
+  var b = {type:it.boss, x:-it.w/2, y:0, w:it.w, h:it.h, flash:0, dead:false, active:true,
+    mode:'idle', modeT:0, press:0, anim:codexClock*0.07, t:codexClock*0.9, vx:0, vy:0,
+    hp:10, maxHp:10, baseY:0, minX:-9999, maxX:9999, speedMul:1};
   if(it.anchor === 'bottom') b.y = -it.h;
   else if(it.boss === 'hive') b.y = -it.h*0.46;
   else b.y = -it.h/2;
-  if(it.boss === 'press') b.press = Math.sin(tick*0.05)*5;
+  b.baseY = b.y;
+  if(it.boss === 'press') b.press = Math.sin(codexClock*0.05)*5;
   return b;
+}
+
+var codexClock = 0, codexRAF = 0;
+
+/* 舞台：档案底 + 背光 + 地面接触影 + 浮尘 */
+function codexBacklight(c2, CW, CH, rgb, y, amp){
+  c2.save();
+  c2.globalCompositeOperation = 'lighter';
+  var g = c2.createRadialGradient(CW/2, y, 8, CW/2, y, CW*0.5);
+  g.addColorStop(0, 'rgba(' + rgb + ',' + (0.20*amp).toFixed(3) + ')');
+  g.addColorStop(0.42, 'rgba(' + rgb + ',' + (0.09*amp).toFixed(3) + ')');
+  g.addColorStop(1, 'rgba(' + rgb + ',0)');
+  c2.fillStyle = g;
+  c2.fillRect(0, 0, CW, CH);
+  c2.restore();
+}
+function codexContact(c2, CW, CH, floorY, wRatio, alpha){
+  var rx = CW * wRatio, ry = CH * 0.045;
+  var g = c2.createRadialGradient(CW/2, floorY, 2, CW/2, floorY, rx);
+  g.addColorStop(0, 'rgba(0,0,0,' + (0.62*alpha).toFixed(3) + ')');
+  g.addColorStop(0.55, 'rgba(0,0,0,' + (0.24*alpha).toFixed(3) + ')');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  c2.save();
+  c2.fillStyle = g;
+  c2.beginPath(); c2.ellipse(CW/2, floorY, rx, ry, 0, 0, TAU); c2.fill();
+  c2.restore();
+}
+function codexDust(c2, CW, CH, seed){
+  var rnd = mulberry32(seed);
+  c2.save();
+  c2.globalCompositeOperation = 'lighter';
+  for(var i=0;i<28;i++){
+    var bx = rnd()*CW, by = rnd()*CH, ph = rnd()*TAU, sp = 0.35 + rnd()*0.9;
+    var x = bx + Math.sin(codexClock*sp + ph)*11;
+    var y = by - ((codexClock*5*sp + ph*8) % (CH*0.55));
+    if(y < 0) y += CH*0.55;
+    c2.fillStyle = 'rgba(150,225,255,' + (0.05 + rnd()*0.10).toFixed(3) + ')';
+    c2.beginPath(); c2.arc(x, y, 0.6 + rnd()*1.2, 0, TAU); c2.fill();
+  }
+  c2.restore();
 }
 
 function drawCodexFigure(cvId){
@@ -4397,50 +4506,61 @@ function drawCodexFigure(cvId){
   c2.setTransform(1,0,0,1,0,0);
   c2.clearRect(0,0,CW,CH);
 
-  var bg = c2.createRadialGradient(CW/2, CH*0.52, 20, CW/2, CH*0.52, CW*0.62);
-  bg.addColorStop(0,'rgba(36,120,160,0.24)');
-  bg.addColorStop(1,'rgba(4,10,16,0)');
-  c2.fillStyle = bg; c2.fillRect(0,0,CW,CH);
-  c2.strokeStyle = 'rgba(80,180,220,0.09)'; c2.lineWidth = 1;
+  var it = codexEntry();
+  var isHero = it.id === 'bolt7';
+  var tint = it.g === 'Boss' ? '255,146,72' : (isHero ? '96,224,255' : '120,200,240');
+  var floorY = CH * 0.855;
+
+  /* 档案底 */
+  var base = c2.createLinearGradient(0,0,0,CH);
+  base.addColorStop(0,'rgba(7,20,31,0.97)');
+  base.addColorStop(0.58,'rgba(4,12,19,0.97)');
+  base.addColorStop(1,'rgba(2,6,10,0.99)');
+  c2.fillStyle = base; c2.fillRect(0,0,CW,CH);
+  c2.strokeStyle = 'rgba(80,180,220,0.07)'; c2.lineWidth = 1;
   for(var gx=0; gx<CW; gx+=32){ c2.beginPath(); c2.moveTo(gx,0); c2.lineTo(gx,CH); c2.stroke(); }
   for(var gy=0; gy<CH; gy+=32){ c2.beginPath(); c2.moveTo(0,gy); c2.lineTo(CW,gy); c2.stroke(); }
-  c2.strokeStyle = 'rgba(90,220,255,0.28)'; c2.lineWidth = 2.5;
-  c2.beginPath(); c2.ellipse(CW/2, CH*0.88, CW*0.25, CH*0.045, 0, 0, TAU); c2.stroke();
+
+  /* 背光 + 地面 */
+  codexBacklight(c2, CW, CH, tint, CH*0.48, 1);
+  c2.strokeStyle = 'rgba(90,220,255,0.16)'; c2.lineWidth = 1.4;
+  c2.beginPath(); c2.moveTo(CW*0.06, floorY + 2); c2.lineTo(CW*0.94, floorY + 2); c2.stroke();
+  c2.strokeStyle = 'rgba(90,220,255,0.30)'; c2.lineWidth = 2.4;
+  c2.beginPath(); c2.ellipse(CW/2, floorY, CW*0.25, CH*0.045, 0, 0, TAU); c2.stroke();
   c2.strokeStyle = 'rgba(90,220,255,0.12)'; c2.lineWidth = 1;
-  c2.beginPath(); c2.ellipse(CW/2, CH*0.88, CW*0.31, CH*0.06, 0, 0, TAU); c2.stroke();
-  // 扫描线 + 上下渐隐，让实机视图更像档案影像
-  c2.save();
-  c2.globalAlpha = 0.10; c2.fillStyle = '#9ffcff';
-  for(var sy=0; sy<CH; sy+=4){ c2.fillRect(0, sy, CW, 1); }
-  c2.globalAlpha = 1;
-  var vg = c2.createLinearGradient(0,0,0,CH);
-  vg.addColorStop(0,'rgba(4,10,16,0.55)'); vg.addColorStop(0.22,'rgba(4,10,16,0)');
-  vg.addColorStop(0.82,'rgba(4,10,16,0)'); vg.addColorStop(1,'rgba(4,10,16,0.7)');
-  c2.fillStyle = vg; c2.fillRect(0,0,CW,CH);
-  c2.restore();
-  var halo = c2.createRadialGradient(CW/2, CH*0.62, 10, CW/2, CH*0.62, CW*0.42);
-  halo.addColorStop(0,'rgba(70,220,255,0.16)'); halo.addColorStop(1,'rgba(70,220,255,0)');
-  c2.fillStyle = halo; c2.fillRect(0,0,CW,CH);
+  c2.beginPath(); c2.ellipse(CW/2, floorY, CW*0.31, CH*0.06, 0, 0, TAU); c2.stroke();
 
-  var it = codexEntry();
-  var savedCtx = ctx, savedPlayer = player, savedParticles = particles, savedMouse = mouse.active;
-  var aimDummy = {x:420, y:-19, w:26, h:38, face:1};
-  ctx = c2; particles = []; player = aimDummy; mouse.active = false;
+  /* 单位 */
+  var effH = it.h * (isHero ? 1.4 : (it.boss ? 1.06 : 1.04));
+  var sc = Math.min(CH*0.56/effH, CW*0.50/it.w);
+  sc = Math.min(sc, it.boss ? 3.4 : 9.6);
+  var grounded = it.anchor === 'bottom' || isHero;
+  var bLocal = isHero ? 19 : (it.anchor === 'bottom' ? 0 : it.h/2);
+  var ay = grounded ? floorY - bLocal*sc : CH*0.52;
+  codexContact(c2, CW, CH, floorY, it.boss ? 0.30 : 0.24, grounded ? 1 : 0.45);
+  codexDust(c2, CW, CH, 1337 + codexIndex*97);
 
-  var effH = it.h * (it.id === 'bolt7' ? 1.42 : (it.boss ? 1.06 : 1.04));
-  var fitH = CH * (it.boss ? 0.68 : 0.58);
-  var fitW = CW * 0.54;
-  var sc = Math.min(fitH / effH, fitW / it.w);
-  sc = Math.max(sc, it.s * 0.85);
-  var ay = it.anchor === 'bottom' ? CH*0.86 : (it.boss ? CH*0.5 : CH*0.56);
+  var savedCtx = ctx, savedPlayer = player, savedParticles = particles;
+  var savedMouse = {x:mouse.x, y:mouse.y, active:mouse.active};
+  var savedTick = tick;
+  var savedTouchOn = (typeof TOUCH !== 'undefined') ? TOUCH.on : null;
+  var savedTouchAim = (typeof TOUCH !== 'undefined') ? TOUCH.aimActive : null;
+  ctx = c2; particles = []; tick = codexClock;
+  if(typeof TOUCH !== 'undefined'){ TOUCH.on = false; TOUCH.aimActive = false; }
+
   c2.save();
   c2.translate(CW/2, ay);
   c2.scale(sc, sc);
   try{
-    if(it.id === 'bolt7'){
+    if(isHero){
       player = {x:-13, y:-19, w:26, h:38, vx:0, vy:0, onGround:true, onPlatform:false, drop:0,
-        coyote:0, jumps:0, face:1, hp:100, maxHp:100, energy:100, weapon:0, cd:0,
-        muzzle:0, inv:0, anim:0, recoilT:0, part:null};
+        coyote:0, jumps:0, face:1, hp:100, maxHp:100, energy:100,
+        weapon:(run && run.weapons && run.weapons[0]) ? run.weapons[0].uid : 0,
+        cd:0, muzzle:0, inv:0, anim:0, recoilT:0, part:null};
+      /* 武器略下压，露出胸口核心 */
+      mouse.active = true;
+      mouse.x = 300 - cam.x;
+      mouse.y = 96;
       drawPlayer();
     } else if(it.boss){
       var b = codexBoss(it);
@@ -4462,8 +4582,22 @@ function drawCodexFigure(cvId){
     }
   } finally {
     c2.restore();
-    ctx = savedCtx; player = savedPlayer; particles = savedParticles; mouse.active = savedMouse;
+    ctx = savedCtx; player = savedPlayer; particles = savedParticles;
+    tick = savedTick;
+    mouse.x = savedMouse.x; mouse.y = savedMouse.y; mouse.active = savedMouse.active;
+    if(typeof TOUCH !== 'undefined'){ TOUCH.on = savedTouchOn; TOUCH.aimActive = savedTouchAim; }
   }
+
+  /* 扫描线 + 上下渐隐 */
+  c2.save();
+  c2.globalAlpha = 0.09; c2.fillStyle = '#9ffcff';
+  for(var sy=0; sy<CH; sy+=4){ c2.fillRect(0, sy, CW, 1); }
+  c2.globalAlpha = 1;
+  var vg = c2.createLinearGradient(0,0,0,CH);
+  vg.addColorStop(0,'rgba(4,10,16,0.62)'); vg.addColorStop(0.20,'rgba(4,10,16,0)');
+  vg.addColorStop(0.82,'rgba(4,10,16,0)'); vg.addColorStop(1,'rgba(4,10,16,0.72)');
+  c2.fillStyle = vg; c2.fillRect(0,0,CW,CH);
+  c2.restore();
 
   c2.fillStyle = 'rgba(140,190,215,0.55)';
   c2.font = '600 16px "Microsoft YaHei",sans-serif';
@@ -4474,6 +4608,24 @@ function drawCodexFigure(cvId){
   c2.font = '600 14px "Microsoft YaHei",sans-serif';
   c2.fillText('ARCHIVE · ' + it.tag, CW - 22, CH - 22);
   c2.textAlign = 'left';
+}
+
+/* 实机视图循环：让灯、核心、旋翼与活塞动起来 */
+function startCodexLoop(){
+  if(codexRAF) return;
+  var last = 0;
+  function step(t){
+    if(!galleryLive){ codexRAF = 0; return; }
+    codexRAF = requestAnimationFrame(step);
+    if(t - last < 32) return;
+    last = t;
+    codexClock += 0.075;
+    drawCodexFigure('gdCanvas');
+  }
+  codexRAF = requestAnimationFrame(step);
+}
+function stopCodexLoop(){
+  if(codexRAF){ cancelAnimationFrame(codexRAF); codexRAF = 0; }
 }
 
 var bossIntroTimer = 0;
@@ -4594,6 +4746,9 @@ function setGalleryLive(on){
   if(galleryLive){
     codexIndex = galleryIndex;
     drawCodexFigure('gdCanvas');
+    startCodexLoop();
+  } else {
+    stopCodexLoop();
   }
   var ab = document.getElementById('gdArtBtn');
   var lb = document.getElementById('gdLiveBtn');
@@ -4613,6 +4768,7 @@ function stepGallery(dir){
 function closeGalleryViewer(){
   var v = document.getElementById('gViewer');
   if(v) v.classList.remove('on');
+  stopCodexLoop();
 }
 
 function celebrateVictory(){
@@ -8778,6 +8934,10 @@ if(tutorialBtn) tutorialBtn.addEventListener('click', function(){ openTutorial(f
 
 /* ---------- v2.3 首页更新日志 ---------- */
 var VERSION_LOG = [
+  {v:'v2.12', d:'2026-12-06', items:[
+    '角色设定集「实机」视图重做：复用关卡绘制链，补背光、地面接触影、浮尘与扫描线',
+    '实机视图改为循环动画，指示灯、能量核心、旋翼与活塞真正在动',
+    '主角实机补齐武器并调整持枪角度，露出胸口核心']},
   {v:'v2.11', d:'2026-12-06', items:[
     '跳跃与喷气分离：跳跃不再触发喷气，喷气只由技能键控制',
     '新增第 4 技能键 Shift，喷气背包默认装入 Shift，可在机库改配',

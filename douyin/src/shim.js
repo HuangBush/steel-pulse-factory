@@ -181,21 +181,67 @@ var SP_SHIM = (function () {
   if (canvas) {
     try { canvas.width = bw; canvas.height = bh; } catch (e) { }
   }
-  var ctx = canvas ? canvas.getContext('2d') : null;
+  var rawCtx = canvas ? canvas.getContext('2d') : null;
 
-  // 真机 canvas 实现偶尔缺少 ellipse（模拟器有），缺了就补一个基于 arc + 变换的等价实现
-  if (ctx && typeof ctx.ellipse !== 'function') {
-    try {
-      ctx.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) {
-        this.save();
-        this.translate(x, y);
-        this.rotate(rot || 0);
-        this.scale(rx > 0 ? rx : 0.0001, ry > 0 ? ry : 0.0001);
-        this.arc(0, 0, 1, a0 || 0, a1 == null ? Math.PI * 2 : a1, !!ccw);
-        this.restore();
+  // 引擎默认按自己的 dpr 把 960×540 铺满缓冲区，界面层却按「居中留边」绘制，两边会错位。
+  // 原生 ctx 的 setTransform 在真机上未必可写，所以这里做一层转发：只改写 setTransform，
+  // 其余属性和方法原样转发，保证引擎与界面层用同一套坐标系。
+  var fitScale = Math.min(bw / 960, bh / 540);
+  var fitOx = Math.round((bw - 960 * fitScale) / 2);
+  var fitOy = Math.round((bh - 540 * fitScale) / 2);
+  var inHook = false;
+
+  function wrapCtx(native) {
+    var w = {};
+    var i;
+    var props = ['canvas', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin',
+      'miterLimit', 'lineDashOffset', 'font', 'textAlign', 'textBaseline', 'direction',
+      'globalAlpha', 'globalCompositeOperation', 'shadowBlur', 'shadowColor',
+      'shadowOffsetX', 'shadowOffsetY', 'imageSmoothingEnabled', 'imageSmoothingQuality', 'filter'];
+    for (i = 0; i < props.length; i++) {
+      (function (k) {
+        try {
+          Object.defineProperty(w, k, {
+            get: function () { return native[k]; },
+            set: function (v) { native[k] = v; },
+            configurable: true
+          });
+        } catch (e) { }
+      })(props[i]);
+    }
+    var methods = ['save', 'restore', 'scale', 'rotate', 'translate', 'transform', 'resetTransform',
+      'createLinearGradient', 'createRadialGradient', 'createPattern', 'clearRect', 'fillRect',
+      'strokeRect', 'beginPath', 'closePath', 'moveTo', 'lineTo', 'bezierCurveTo',
+      'quadraticCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'fill', 'stroke', 'clip',
+      'isPointInPath', 'isPointInStroke', 'fillText', 'strokeText', 'measureText', 'drawImage',
+      'createImageData', 'getImageData', 'putImageData', 'setLineDash', 'getLineDash'];
+    for (i = 0; i < methods.length; i++) {
+      (function (k) {
+        if (typeof native[k] !== 'function') return;
+        w[k] = function () { return native[k].apply(native, arguments); };
+      })(methods[i]);
+    }
+    w.setTransform = function (a, b, c, d, e, f) {
+      if (!inHook && b === 0 && c === 0 && e === 0 && f === 0 && a > 0 && a === d && a !== 1) {
+        return native.setTransform(fitScale, 0, 0, fitScale, fitOx, fitOy);
+      }
+      return native.setTransform(a, b, c, d, e, f);
+    };
+    // 真机 canvas 偶尔缺 ellipse，缺了就用「变换 + arc」等价实现
+    if (typeof native.ellipse !== 'function') {
+      w.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) {
+        w.save();
+        w.translate(x, y);
+        w.rotate(rot || 0);
+        w.scale(rx > 0 ? rx : 0.0001, ry > 0 ? ry : 0.0001);
+        w.arc(0, 0, 1, a0 || 0, a1 == null ? Math.PI * 2 : a1, !!ccw);
+        w.restore();
       };
-    } catch (e) { }
+    }
+    return w;
   }
+
+  var ctx = rawCtx ? wrapCtx(rawCtx) : null;
 
   var registry = {};
   function getEl(id) {
@@ -210,11 +256,12 @@ var SP_SHIM = (function () {
     };
     Object.defineProperty(gameEl, 'width', {
       get: function () { return canvas.width; },
-      set: function (v) { canvas.width = v; }
+      // 引擎会按自己的 dpr 改写缓冲区（会把画面拉成非等比），这里只接受等于屏幕缓冲区的值
+      set: function (v) { if (Math.abs(v - bw) < 0.6) canvas.width = Math.round(v); }
     });
     Object.defineProperty(gameEl, 'height', {
       get: function () { return canvas.height; },
-      set: function (v) { canvas.height = v; }
+      set: function (v) { if (Math.abs(v - bh) < 0.6) canvas.height = Math.round(v); }
     });
     registry.game = gameEl;
   }
@@ -409,9 +456,13 @@ var SP_SHIM = (function () {
   var hooks = { pre: null, post: null };
   function rafWrap(cb) {
     return nativeRAF(function (t) {
+      inHook = true;
       if (hooks.pre) { try { hooks.pre(t); } catch (e) { reportError(e); } }
+      inHook = false;
       try { cb(t); } catch (e) { reportError(e); }
+      inHook = true;
       if (hooks.post) { try { hooks.post(t); } catch (e) { reportError(e); } }
+      inHook = false;
       drawFatal();
     });
   }
@@ -487,7 +538,17 @@ var SP_SHIM = (function () {
   var byTouch = {};           // touchId -> hit（按住类）
   var pendingClick = {};      // touchId -> hit（点击类）
 
-  function setHits(list) { hits = list || []; }
+  function setHits(list) {
+    hits = list || [];
+    // 把命中区域的屏幕矩形同步给对应元素：引擎的摇杆逻辑靠 getBoundingClientRect 算位移中心，
+    // 没有真实矩形时它会退化成「永远满量程」，角色会一直朝一个方向跑。
+    for (var i = 0; i < hits.length; i++) {
+      var h = hits[i];
+      if (!h || !h.id) continue;
+      var el = getEl(h.id);
+      el._rect = { left: h.x, top: h.y, width: h.w, height: h.h, right: h.x + h.w, bottom: h.y + h.h };
+    }
+  }
 
   function inside(h, x, y) {
     return x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h;
