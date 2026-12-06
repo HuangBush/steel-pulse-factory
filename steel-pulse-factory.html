@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#05080d">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>钢铁脉冲 STEEL PULSE v2.3 · 手感、表现与新手引导</title>
+<title>钢铁脉冲 STEEL PULSE v2.4 · 触屏操控优化</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2308131f'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%234ff0ff' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffd166'/%3E%3C/svg%3E">
 <style>
   *,*::before,*::after{box-sizing:border-box}
@@ -503,39 +503,53 @@
   .saveRow button:disabled{opacity:.3;cursor:not-allowed}
   /* ---------- 触屏操作 ---------- */
   #touchUI{position:fixed;inset:0;z-index:8;display:none;touch-action:none;pointer-events:none}
-  body.touch #touchUI{display:block}
-  #touchUI .stickZone{position:absolute;left:16px;bottom:16px;width:136px;height:136px;border-radius:50%;
+  body.touch.play #touchUI{display:block}
+  #touchUI .stickZone{position:absolute;
+    left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));
+    width:148px;height:148px;border-radius:50%;
     background:radial-gradient(circle,rgba(30,90,120,.34),rgba(6,16,24,.24));
-    border:1px solid rgba(90,200,235,.35);pointer-events:auto;touch-action:none}
-  #touchUI .stick{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;
-    background:rgba(90,200,235,.42);border:1px solid rgba(160,240,255,.7);box-shadow:0 0 18px -4px #43e2ff;
-    pointer-events:none}
-  #touchUI .btns{position:absolute;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(2,76px);
-    gap:12px;pointer-events:none}
-  #touchUI .tbtn{pointer-events:auto;width:76px;height:76px;border-radius:50%;touch-action:none;
-    border:1px solid rgba(90,200,235,.45);background:rgba(12,40,56,.74);color:#bff3ff;
+    border:1px solid rgba(90,200,235,.35);pointer-events:auto;touch-action:none;
+    box-shadow:inset 0 0 24px rgba(60,200,240,.12);transition:box-shadow .12s}
+  #touchUI .stickZone.active{box-shadow:inset 0 0 24px rgba(60,200,240,.12),0 0 22px -3px rgba(70,220,255,.6)}
+  #touchUI .stick{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+    background:radial-gradient(circle at 42% 38%,rgba(150,235,255,.78),rgba(80,200,235,.42));
+    border:1px solid rgba(170,245,255,.8);box-shadow:0 0 20px -3px #43e2ff;pointer-events:none;transition:transform .04s linear}
+  #touchUI .btns{position:absolute;
+    right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));
+    display:grid;grid-template-columns:repeat(2,80px);gap:12px;pointer-events:none}
+  #touchUI .tbtn{pointer-events:auto;width:80px;height:80px;border-radius:50%;touch-action:none;
+    border:1px solid rgba(90,200,235,.45);background:rgba(12,40,56,.76);color:#bff3ff;
     font:700 16px/1 "Microsoft YaHei",sans-serif;display:flex;align-items:center;justify-content:center;
-    -webkit-user-select:none;user-select:none}
-  #touchUI .tbtn:active{background:rgba(30,110,140,.92);transform:scale(.96)}
-  #touchUI .tbtn.fire{background:rgba(120,40,40,.74);border-color:rgba(255,120,110,.6);color:#ffd9d0}
-  #touchUI .tbtn.pause{position:absolute;right:14px;top:14px;width:54px;height:54px;font-size:12px}
-  #touchUI .tbtn.use{position:absolute;right:10px;bottom:160px;width:70px;height:70px;font-size:13px;
-    background:rgba(24,80,70,.8);border-color:rgba(125,255,176,.55);color:#c9ffe4;display:none}
-  #touchUI .tbtn.use.hot{background:rgba(34,120,96,.92);box-shadow:0 0 18px -2px rgba(125,255,176,.75)}
-  #touchUI .skillBtns{position:absolute;right:10px;bottom:242px;display:flex;gap:8px;pointer-events:none}
-  #touchUI .skillBtns .tbtn{width:52px;height:52px;font-size:11px;pointer-events:auto;
-    border-color:rgba(125,250,255,.5);background:rgba(10,34,48,.8);color:#bff3ff}
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+    -webkit-touch-callout:none;transition:transform .07s,background .07s,box-shadow .07s,border-color .07s}
+  #touchUI .tbtn.pressed,#touchUI .tbtn:active{
+    background:rgba(42,130,165,.96);transform:scale(.93);
+    box-shadow:0 0 22px -2px rgba(90,220,255,.85);border-color:rgba(150,240,255,.8)}
+  #touchUI .tbtn.fire{background:rgba(120,40,40,.78);border-color:rgba(255,120,110,.6);color:#ffd9d0}
+  #touchUI .tbtn.fire.pressed,#touchUI .tbtn.fire:active{
+    background:rgba(182,58,52,.98);box-shadow:0 0 24px -2px rgba(255,110,90,.9);border-color:rgba(255,170,150,.9)}
+  #touchUI .tbtn.pause{position:absolute;right:calc(14px + env(safe-area-inset-right));
+    top:calc(14px + env(safe-area-inset-top));width:56px;height:56px;font-size:12px}
+  #touchUI .tbtn.use{position:absolute;right:calc(12px + env(safe-area-inset-right));
+    bottom:calc(194px + env(safe-area-inset-bottom));width:74px;height:74px;font-size:13px;
+    background:rgba(24,80,70,.82);border-color:rgba(125,255,176,.55);color:#c9ffe4;display:none}
+  #touchUI .tbtn.use.hot{background:rgba(34,120,96,.94);box-shadow:0 0 20px -2px rgba(125,255,176,.8)}
+  #touchUI .skillBtns{position:absolute;right:calc(12px + env(safe-area-inset-right));
+    bottom:calc(278px + env(safe-area-inset-bottom));display:flex;gap:8px;pointer-events:none}
+  #touchUI .skillBtns .tbtn{width:54px;height:54px;font-size:11px;pointer-events:auto;
+    border-color:rgba(125,250,255,.5);background:rgba(10,34,48,.82);color:#bff3ff}
+  #touchUI .skillBtns .tbtn.pressed{background:rgba(30,110,140,.95)}
   #touchUI .skillBtns .tbtn.empty{opacity:.26}
   body.touch .titleEmbers i{animation:none;opacity:.3}
   #diffRow .btn{padding:7px 14px;font-size:12px}
   #diffRow .btn.on{border-color:#7dffb0;color:#7dffb0;box-shadow:0 0 14px rgba(125,255,176,.28)}
   @media (max-height:460px){
-    #touchUI .stickZone{width:112px;height:112px;left:10px;bottom:10px}
-    #touchUI .stick{width:48px;height:48px;margin:-24px 0 0 -24px}
-    #touchUI .btns{grid-template-columns:repeat(2,64px);gap:9px;right:10px;bottom:10px}
-    #touchUI .tbtn{width:64px;height:64px;font-size:14px}
-    #touchUI .tbtn.use{width:58px;height:58px;bottom:150px}
-    #touchUI .skillBtns{bottom:216px}
+    #touchUI .stickZone{width:118px;height:118px;left:calc(10px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom))}
+    #touchUI .stick{width:52px;height:52px;margin:-26px 0 0 -26px}
+    #touchUI .btns{grid-template-columns:repeat(2,66px);gap:9px;right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
+    #touchUI .tbtn{width:66px;height:66px;font-size:14px}
+    #touchUI .tbtn.use{width:60px;height:60px;bottom:calc(158px + env(safe-area-inset-bottom))}
+    #touchUI .skillBtns{bottom:calc(224px + env(safe-area-inset-bottom))}
     #touchUI .skillBtns .tbtn{width:46px;height:46px;font-size:10.5px}
   }
   /* ---------- 本轮 UI 升级 ---------- */
@@ -723,7 +737,7 @@
     <div class="titleBg" aria-hidden="true"></div>
     <div class="titleEmbers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="titleLeft">
-      <div class="tlTop"><span class="dot"></span><span>SECTOR 07 · SYSTEM ONLINE</span><span class="ver">v2.3</span><button class="verLogBtn" id="verLogBtn">更新日志<span class="caret">▾</span></button></div>
+      <div class="tlTop"><span class="dot"></span><span>SECTOR 07 · SYSTEM ONLINE</span><span class="ver">v2.4</span><button class="verLogBtn" id="verLogBtn">更新日志<span class="caret">▾</span></button></div>
       <div class="verLog" id="verLog" aria-hidden="true"></div>
       <div class="eyebrow">MECHANICAL FOUNDRY · 废弃工厂深处</div>
       <h1>钢铁<span>脉冲</span></h1>
@@ -1289,7 +1303,7 @@ window.addEventListener('blur', function(){
   if(state==='playing'){ state='paused'; renderPause(); showScreen('pause'); }
 });
 
-var TOUCH = {on:false, firing:false};
+var TOUCH = {on:false, firing:false, playOn:false};
 function goFullscreen(){
   try{
     var el = document.documentElement;
@@ -1335,6 +1349,7 @@ function goFullscreen(){
     if(active) return;
     active = true; pid = e.pointerId;
     try{ if(zone.setPointerCapture) zone.setPointerCapture(pid); }catch(err){}
+    zone.classList.add('active');
     var r = zone.getBoundingClientRect();
     apply(e.clientX-(r.left+r.width/2), e.clientY-(r.top+r.height/2));
     e.preventDefault();
@@ -1348,6 +1363,7 @@ function goFullscreen(){
   function stickUp(e){
     if(e && e.pointerId !== pid) return;
     active = false; pid = null;
+    zone.classList.remove('active');
     keys.KeyA = keys.KeyD = false;
     if(!keys.__downHold) keys.KeyS = false;
     knob.style.transform = 'translate(0,0)';
@@ -1357,16 +1373,31 @@ function goFullscreen(){
   zone.addEventListener('pointerup', stickUp);
   zone.addEventListener('pointercancel', stickUp);
 
+  function haptic(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(err){} }
   function bindHold(id, onDown, onUp){
     var b = document.getElementById(id);
     if(!b) return;
-    b.addEventListener('pointerdown', function(e){
+    var activeId = null;
+    function down(e){
+      if(activeId !== null) return;
+      activeId = e.pointerId;
       try{ if(b.setPointerCapture) b.setPointerCapture(e.pointerId); }catch(err){}
+      b.classList.add('pressed');
+      haptic(8);
       onDown(); e.preventDefault();
-    });
-    b.addEventListener('pointerup', function(e){ onUp(); e.preventDefault(); });
-    b.addEventListener('pointercancel', function(){ onUp(); });
-    b.addEventListener('pointerleave', function(){ onUp(); });
+    }
+    function up(e){
+      if(activeId === null) return;
+      if(e && e.pointerId !== undefined && e.pointerId !== activeId) return;
+      activeId = null;
+      b.classList.remove('pressed');
+      onUp();
+      if(e && e.preventDefault) e.preventDefault();
+    }
+    b.addEventListener('pointerdown', down);
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('lostpointercapture', up);
   }
   bindHold('tJump', function(){ jumpBuffer = 8; jumpHeld = true; }, function(){ jumpHeld = false; });
   bindHold('tFire', function(){ TOUCH.firing = true; mouse.down = true; SFX.resume(); },
@@ -1385,10 +1416,14 @@ function goFullscreen(){
     ub.addEventListener('pointerdown', function(e){
       e.preventDefault();
       if(state !== 'playing') return;
-      if(nearShop()) openPanel('shop','game');
+      ub.classList.add('pressed');
+      haptic(10);
+      if(quickGear) tryQuickEquip();
+      else if(nearShop()) openPanel('shop','game');
       else if(nearBench()) openPanel('fusion','game');
-      else tryQuickEquip();
     });
+    ub.addEventListener('pointerup', function(){ ub.classList.remove('pressed'); });
+    ub.addEventListener('pointercancel', function(){ ub.classList.remove('pressed'); });
   }
   var pb = document.getElementById('tPause');
   if(pb) pb.addEventListener('click', function(e){
@@ -1404,6 +1439,11 @@ function goFullscreen(){
     };
     document.addEventListener('pointerdown', fsOnce, true);
   }
+  document.addEventListener('contextmenu', function(e){
+    var t = e.target;
+    if(t && t.closest && t.closest('#touchUI')) e.preventDefault();
+  });
+
   var sb = document.getElementById('startBtn');
   if(sb) sb.addEventListener('click', goFullscreen);
 })();
@@ -4016,7 +4056,7 @@ function updateTouchUse(){
     var show = canShop || canBench || canEquip;
     el.style.display = show ? 'block' : 'none';
     if(show) el.classList.add('hot'); else el.classList.remove('hot');
-    el.textContent = (canEquip && !canShop && !canBench) ? '装备' : '交互';
+    el.textContent = canEquip ? '装备' : (canShop ? '商店' : (canBench ? '合成' : '交互'));
   }
   updateTouchSkills();
 }
@@ -5460,6 +5500,23 @@ function renderSave(){
    ============================================================ */
 function update(){
   tick++;
+  if(TOUCH.on){
+    var _wantPlay = (state === 'playing' && !activePanel);
+    if(_wantPlay !== TOUCH.playOn){
+      TOUCH.playOn = _wantPlay;
+      document.body.classList.toggle('play', _wantPlay);
+      if(!_wantPlay){
+        var _pb = document.querySelectorAll('#touchUI .tbtn.pressed');
+        for(var _pi=0;_pi<_pb.length;_pi++) _pb[_pi].classList.remove('pressed');
+        var _z = document.getElementById('stickZone'); if(_z) _z.classList.remove('active');
+        var _k = document.getElementById('stickKnob'); if(_k) _k.style.transform = 'translate(0,0)';
+        keys.KeyA = keys.KeyD = false;
+        if(!keys.__downHold) keys.KeyS = false;
+        TOUCH.firing = false; jumpHeld = false;
+        if(typeof mouse !== 'undefined' && mouse) mouse.down = false;
+      }
+    }
+  }
   if(particles.length > PERF.maxParticles) particles.splice(0, particles.length - PERF.maxParticles);
   if(effects.length > PERF.maxEffects) effects.splice(0, effects.length - PERF.maxEffects);
   if(dmgTexts.length > PERF.maxTexts) dmgTexts.splice(0, dmgTexts.length - PERF.maxTexts);
@@ -8535,6 +8592,13 @@ if(tutorialBtn) tutorialBtn.addEventListener('click', function(){ openTutorial(f
 
 /* ---------- v2.3 首页更新日志 ---------- */
 var VERSION_LOG = [
+  {v:'v2.4', d:'2026-12-06', items:[
+    '触屏虚拟按键仅在游戏中显示，不再遮挡标题与面板',
+    '开火 / 跳跃 / 技能按住后手指滑出仍持续生效，支持多指',
+    '按键加入按下缩放高亮与短震动反馈',
+    '按钮适配刘海与底部安全区，技能 / 交互 / 开火不重叠',
+    '交互键随场景显示 装备 / 商店 / 合成 且动作一致',
+    '抑制长按菜单、选中与双击缩放']},
   {v:'v2.3', d:'2026-12-06', items:[
     '拾取新武器不再自动切换，保留当前武器',
     '屏幕震动默认关闭（旧存档自动迁移）',
