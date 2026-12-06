@@ -119,7 +119,7 @@
     button('startBtn', '开始任务', '20 关 · 4 个 BOSS · 武器融合', W / 2, 330, 360, 76);
 
     text('左手摇杆移动 · 右手 开火 / 跳跃 / 换枪', W / 2, 424, 15, COLOR.sub, 'center', 500);
-    text('右上角 Ⅱ 暂停', W / 2, 448, 15, 'rgba(160,200,215,0.62)', 'center', 500);
+    text('右上角信息栏下方 Ⅱ 暂停', W / 2, 448, 15, 'rgba(160,200,215,0.62)', 'center', 500);
   }
 
   function drawPause() {
@@ -195,8 +195,8 @@
     drawActionBtn('tJump', BTN.jump);
     drawActionBtn('tSwap', BTN.swap);
 
-    // 暂停
-    var px = 918, py = 44, pr = 30;
+    // 暂停（避开右上角 HUD 的关卡与计时信息）
+    var px = 916, py = 152, pr = 30;
     circle(px, py, pr, 'rgba(12,40,56,0.66)', 'rgba(90,200,235,0.5)');
     text('Ⅱ', px, py + 1, 22, '#bff3ff', 'center', 800);
     hit('tPause', 'click', px - pr, py - pr, pr * 2, pr * 2);

@@ -583,7 +583,7 @@ var requestAnimationFrame = SP_SHIM.requestAnimationFrame;
     button('startBtn', '开始任务', '20 关 · 4 个 BOSS · 武器融合', W / 2, 330, 360, 76);
 
     text('左手摇杆移动 · 右手 开火 / 跳跃 / 换枪', W / 2, 424, 15, COLOR.sub, 'center', 500);
-    text('右上角 Ⅱ 暂停', W / 2, 448, 15, 'rgba(160,200,215,0.62)', 'center', 500);
+    text('右上角信息栏下方 Ⅱ 暂停', W / 2, 448, 15, 'rgba(160,200,215,0.62)', 'center', 500);
   }
 
   function drawPause() {
@@ -659,8 +659,8 @@ var requestAnimationFrame = SP_SHIM.requestAnimationFrame;
     drawActionBtn('tJump', BTN.jump);
     drawActionBtn('tSwap', BTN.swap);
 
-    // 暂停
-    var px = 918, py = 44, pr = 30;
+    // 暂停（避开右上角 HUD 的关卡与计时信息）
+    var px = 916, py = 152, pr = 30;
     circle(px, py, pr, 'rgba(12,40,56,0.66)', 'rgba(90,200,235,0.5)');
     text('Ⅱ', px, py + 1, 22, '#bff3ff', 'center', 800);
     hit('tPause', 'click', px - pr, py - pr, pr * 2, pr * 2);
@@ -756,6 +756,10 @@ function fit(){
   stageEl.style.setProperty('--ui-stage-scale', String(uiS));
   stageEl.style.setProperty('--screen-w', String(W*s/uiS)+'px');
   stageEl.style.setProperty('--screen-h', String(H*s/uiS)+'px');
+  /* 面板布局按舞台实际显示比例切换：内部宽度恒定约 960，媒体查询不可靠 */
+  var dockMode = s >= 1.02 ? 'stage-wide' : (s >= 0.55 ? 'stage-compact' : 'stage-narrow');
+  stageEl.classList.remove('stage-wide','stage-compact','stage-narrow');
+  stageEl.classList.add(dockMode);
   // 画布按实际显示尺寸渲染；只按 devicePixelRatio 会在 1920 窗口被拉伸发糊
   var touchish = ('ontouchstart' in window) ||
     (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0);
@@ -1486,6 +1490,120 @@ var MOD_INFO = {
 var FUSE_EXTRA = ['explosive','homing','mine','chain','vamp','burn'];
 var FUSE_MUTATION = ['heavy','rapid','spread','pierce'];
 
+/* ---------- 融合重制：结果阶梯 / 武器原型 / 科幻命名 ---------- */
+var FUSE_TIERS = [
+  {id:'catastrophe', label:'崩解', prefix:'崩解·', w:5,  dmg:0.60, cd:1.35, cost:1.28, color:'#ff5c5c', kind:'bad'},
+  {id:'bad',         label:'畸变', prefix:'畸变·', w:15, dmg:0.74, cd:1.20, cost:1.10, color:'#c9a0ff', kind:'bad'},
+  {id:'normal',      label:'稳定', prefix:'',      w:44, dmg:1.00, cd:1.00, cost:1.00, color:null,      kind:'ok'},
+  {id:'good',        label:'精工', prefix:'精工·', w:27, dmg:1.20, cd:0.91, cost:0.93, color:'#ffd166', kind:'gold'},
+  {id:'legendary',   label:'神铸', prefix:'神铸·', w:9,  dmg:1.50, cd:0.82, cost:0.85, color:'#ff8a3d', kind:'legend'}
+];
+var TIER_BY_ID = {};
+FUSE_TIERS.forEach(function(t){ TIER_BY_ID[t.id] = t; });
+
+/* 科幻词库：按原型取核心词 + 后缀，避免把基础武器名拼接 */
+var NAME_POOLS = {
+  rail:  {cores:['裂空','贯穿','破晓','穿星','折光'],   titles:['者','之刃','长枪','锋']},
+  storm: {cores:['雷暴','电弧','雷霆','链域','涌流'],   titles:['之链','风暴','之环','回响']},
+  burst: {cores:['熵爆','裂变','湮灭','星陨','熔核'],   titles:['炮','之怒','核心','洪流']},
+  swarm: {cores:['蜂群','群星','潮涌','织群'],           titles:['之巢','母舰','之群','炮']},
+  leech: {cores:['噬星','汲能','深渊','引力','黑洞'],   titles:['之牙','核心','者','之噬']},
+  inferno:{cores:['熔流','炎狱','灼蚀','赤潮','烬火'],  titles:['之息','洪流','之焰','之炉']},
+  prism: {cores:['棱镜','光栅','折跃','折射','相位'],   titles:['矩阵','之眼','棱','之镜']},
+  mine:  {cores:['织网','雷区','蛛网','陷阱'],           titles:['之环','场','炮','之域']},
+  twin:  {cores:['双子','镜影','成双','叠影'],           titles:['之翼','者','炮','之双']},
+  void:  {cores:['虚空','终焉','奇点','无相','熵'],     titles:['之眼','回响','序曲','之门']},
+  nova:  {cores:['超新','星核','黎明','天穹','白洞'],   titles:['之耀','爆发','核心','之辉']},
+  saw:   {cores:['幻锯','裂解','齿轮','涡刃'],           titles:['之环','之牙','者','回响']},
+  flak:  {cores:['破片','碎星','霰云','裂霰'],           titles:['炮','之雨','之群','核心']}
+};
+var GEN_EPITHET = ['','· 共振','· 觉醒','· 超载','· 终式','· 超维','· 终焉','· 起源','· ∞'];
+var EVO_PREFIX = ['觉醒','超载','终焉','起源','超维','奇点'];
+var EVO_EPITHET = ['· 终式','· 完全体','· 超维','· 终焉','· 起源'];
+var NAME_ADJ = ['相位','量子','熵能','等离子','反物质','超导','星核','虚空','磁暴','折跃','棱镜','熔火','霜核','电弧','引力','共鸣','黑曜','赤潮','极光','奇点','暗物质','超新'];
+
+/* 融合原型：决定射击形态、词条倾向、属性倾向与命名词库 */
+var FUSION_ARCHETYPES = [
+  {id:'rail',   label:'裂空', base:'bolt',    shape:'rail',    color:'#9df0ff', dmgMul:1.10, cdMul:1.02, costMul:1.00, speedMul:1.28, rMul:1.0,  pierce:3, pellets:0, addMods:[],                    pool:'rail'},
+  {id:'leech',  label:'噬星', base:'bolt',    shape:'bolt',    color:'#ffd6ff', dmgMul:1.12, cdMul:1.00, costMul:0.96, speedMul:1.05, rMul:1.0,  pierce:1, pellets:0, addMods:['vamp'],              pool:'leech'},
+  {id:'twin',   label:'双子', base:'bolt',    shape:'bolt',    color:'#9dff8b', dmgMul:0.88, cdMul:0.88, costMul:1.00, speedMul:1.0,  rMul:1.0,  pierce:0, pellets:3, addMods:[],                    pool:'twin'},
+  {id:'nova',   label:'星核', base:'bolt',    shape:'rail',    color:'#ffd6ff', dmgMul:1.26, cdMul:1.02, costMul:1.06, speedMul:1.10, rMul:1.0,  pierce:2, pellets:0, addMods:['explosive'],         pool:'nova'},
+  {id:'flak',   label:'破片', base:'bolt',    shape:'bolt',    color:'#ffb36b', dmgMul:0.90, cdMul:1.06, costMul:1.00, speedMul:0.95, rMul:1.0,  pierce:0, pellets:4, addMods:['explosive'],         pool:'flak'},
+  {id:'inferno',label:'熔流', base:'flame',   shape:'slag',    color:'#ff8a3d', dmgMul:1.05, cdMul:0.98, costMul:0.90, speedMul:1.0,  rMul:1.30, pierce:0, pellets:0, addMods:['burn'],              pool:'inferno'},
+  {id:'swarm',  label:'蜂群', base:'missile', shape:'swarm',   color:'#ff8fb8', dmgMul:0.95, cdMul:1.00, costMul:1.00, speedMul:1.0,  rMul:1.0,  pierce:0, pellets:2, addMods:['homing'],            pool:'swarm'},
+  {id:'burst',  label:'熵爆', base:'grenade', shape:'grenade', color:'#7cffb0', dmgMul:1.22, cdMul:1.05, costMul:1.02, speedMul:1.0,  rMul:1.20, pierce:0, pellets:1, addMods:['explosive'],         pool:'burst'},
+  {id:'void',   label:'虚空', base:'grenade', shape:'gravity', color:'#a0ffd0', dmgMul:1.30, cdMul:1.08, costMul:1.04, speedMul:1.0,  rMul:1.10, pierce:0, pellets:0, addMods:['explosive','vamp'],  pool:'void'},
+  {id:'prism',  label:'棱镜', base:'beam',    shape:'beam',    color:'#8be9ff', dmgMul:1.15, cdMul:0.92, costMul:0.95, speedMul:1.0,  rMul:1.0,  pierce:2, pellets:0, addMods:[],                    pool:'prism'},
+  {id:'saw',    label:'涡刃', base:'saw',     shape:'saw',     color:'#fff0a0', dmgMul:1.08, cdMul:0.90, costMul:1.00, speedMul:1.10, rMul:1.0,  pierce:2, pellets:1, addMods:[],                    pool:'saw'},
+  {id:'storm',  label:'雷暴', base:'chain',   shape:'chain',   color:'#b38bff', dmgMul:1.00, cdMul:0.86, costMul:0.95, speedMul:1.0,  rMul:1.0,  pierce:1, pellets:0, addMods:['chain'],             pool:'storm'},
+  {id:'mine',   label:'织网', base:'mine',    shape:'mine',    color:'#ffd166', dmgMul:1.10, cdMul:0.96, costMul:0.95, speedMul:1.0,  rMul:1.15, pierce:0, pellets:0, addMods:['mine','explosive'],  pool:'mine'}
+];
+var ARCH_BY_ID = {};
+FUSION_ARCHETYPES.forEach(function(a){ ARCH_BY_ID[a.id] = a; });
+
+function pickFuseTier(rng){
+  var tot = 0; FUSE_TIERS.forEach(function(t){ tot += t.w; });
+  var r = rng()*tot;
+  for(var i=0;i<FUSE_TIERS.length;i++){ r -= FUSE_TIERS[i].w; if(r <= 0) return FUSE_TIERS[i]; }
+  return FUSE_TIERS[FUSE_TIERS.length-1];
+}
+function archOf(w){
+  if(w && w.archetype && ARCH_BY_ID[w.archetype]) return ARCH_BY_ID[w.archetype];
+  var base = w ? w.base : 'bolt';
+  for(var i=0;i<FUSION_ARCHETYPES.length;i++) if(FUSION_ARCHETYPES[i].base === base) return FUSION_ARCHETYPES[i];
+  return FUSION_ARCHETYPES[0];
+}
+function pickArchetype(a, b, rng){
+  var bases = [a.base, b.base];
+  var cands = FUSION_ARCHETYPES.filter(function(x){ return bases.indexOf(x.base) >= 0; });
+  if(!cands.length) cands = FUSION_ARCHETYPES.slice();
+  var wts = cands.map(function(x){
+    var wt = 1;
+    if(x.id === a.archetype || x.id === b.archetype) wt += 2.5;
+    return wt;
+  });
+  var tot = 0; wts.forEach(function(w){ tot += w; });
+  var r = rng()*tot;
+  for(var i=0;i<cands.length;i++){ r -= wts[i]; if(r <= 0) return cands[i]; }
+  return cands[cands.length-1];
+}
+function makeRng(seed){ var st = (seed>>>0)||1; return function(){ st = (Math.imul(st,1664525) + 1013904223) >>> 0; return st/4294967296; }; }
+function genWeaponName(arch, tier, fusCount, seed, phase){
+  var pool = NAME_POOLS[arch.pool] || NAME_POOLS.nova;
+  var r = makeRng(seed);
+  var core = pool.cores[Math.floor(r()*pool.cores.length)];
+  var title = pool.titles[Math.floor(r()*pool.titles.length)];
+  var adj = NAME_ADJ[Math.floor(r()*NAME_ADJ.length)];
+  var name;
+  if(phase === 'evo'){
+    name = EVO_PREFIX[Math.floor(r()*EVO_PREFIX.length)] + '·' + adj + core + title;
+    name += EVO_EPITHET[Math.min(Math.max(0,(fusCount||2)-2), EVO_EPITHET.length-1)];
+  } else {
+    name = (tier && tier.prefix ? tier.prefix : '') + adj + core + title;
+    if((fusCount||0) >= 2) name += GEN_EPITHET[Math.min(fusCount-1, GEN_EPITHET.length-1)];
+  }
+  return {name:name, core:core};
+}
+function evoInfo(w){
+  var arch = archOf(w);
+  var seed = (((w && w.nameSeed) ? w.nameSeed : 0x1234abcd) ^ 0x5bd1e995) >>> 0;
+  var g = genWeaponName(arch, {prefix:'觉醒·'}, (w && w.fusCount ? w.fusCount : 2) + 1, seed, 'evo');
+  return {n:g.name, core:g.core, color:arch.color, arch:arch};
+}
+function tierNote(tid){
+  if(tid === 'catastrophe') return '▲ 共鸣崩解 · 两把武器已消耗，退回一把被削弱的原体';
+  if(tid === 'bad') return '▲ 共鸣畸变 · 数值被压缩，冷却与耗能上升';
+  if(tid === 'legendary') return '★ 神铸 · 传说级强化，额外获得一条词条';
+  if(tid === 'good') return '★ 精工 · 伤害与冷却双优化';
+  return '● 共鸣稳定 · 属性小幅浮动';
+}
+function candidateArchetypeLabels(a, b){
+  var bases = [a.base, b.base], seen = {}, out = [];
+  FUSION_ARCHETYPES.forEach(function(x){ if(bases.indexOf(x.base) >= 0 && !seen[x.id]){ seen[x.id] = 1; out.push(x.label); } });
+  if(!out.length) out.push('未知');
+  return out.slice(0, 6).join(' / ');
+}
+
 var weaponUid = 0;
 function makeWeapon(defIdx){
   var d = WEAPON_BASES[defIdx];
@@ -1496,51 +1614,52 @@ function makeWeapon(defIdx){
 }
 function fuseWeapons(a, b){
   var rng = Math.random;
-  var fuseRoll = rng();
-  if(fuseRoll < 0.07){
+  var tier = pickFuseTier(rng);
+  var arch = pickArchetype(a, b, rng);
+  if(tier.id === 'catastrophe'){
     var src = rng() < 0.5 ? a : b;
-    var revert = JSON.parse(JSON.stringify(src));
-    revert.uid = ++weaponUid;
-    revert.name = '回炉·' + src.name;
-    revert.fused = false; revert.mutation = null; revert.fusCount = 0;
-    revert.evolved = false; revert.evoTries = 0; revert.perfect = false;
-    revert.reverted = true; revert.unstable = false;
-    return revert;
+    var rev = JSON.parse(JSON.stringify(src));
+    rev.uid = ++weaponUid;
+    rev.dmg = Math.max(0.6, Math.round(rev.dmg*0.7*10)/10);
+    rev.cd = Math.round(rev.cd*1.2*10)/10;
+    rev.cost = Math.round((rev.cost||0)*1.12*10)/10;
+    rev.fusCount = 0; rev.evolved = false; rev.evoTries = 0; rev.perfect = false;
+    rev.archetype = archOf(src).id;
+    rev.tier = 'catastrophe';
+    var seed = (Math.random()*1e9)|0;
+    var gc = genWeaponName(archOf(src), tier, 1, seed, 'fusion');
+    rev.name = gc.name; rev.short = gc.core;
+    rev.unstable = true; rev.reverted = true; rev.premium = false; rev.mutation = null;
+    rev.nameSeed = seed;
+    return rev;
   }
-  var unstable = fuseRoll < 0.24;
-  var premium = fuseRoll > 0.80;
-  var base = rng() < 0.5 ? a.base : b.base;
-  if(base === 'mine' && rng() < 0.5) base = 'bolt';
+  var dmg = (a.dmg + b.dmg)*0.55 * arch.dmgMul * tier.dmg * rand(0.92,1.22);
+  var cd = Math.max(5, (a.cd + b.cd)*0.5 * arch.cdMul * tier.cd * rand(0.9,1.1));
+  var cost = Math.max(0, (a.cost + b.cost)*0.5 * arch.costMul * tier.cost * rand(0.92,1.1));
+  var speed = Math.max(a.speed||9, b.speed||9) * (arch.speedMul||1) * rand(0.95,1.08);
+  var r = Math.max(a.r, b.r) * (arch.rMul||1);
+  var pellets = Math.max(a.pellets||1, b.pellets||1) + (arch.pellets||0);
+  var pierce = Math.max(a.pierce||1, b.pierce||1) + (arch.pierce||0);
   var mods = [];
   a.mods.concat(b.mods).forEach(function(m){ if(mods.indexOf(m) < 0) mods.push(m); });
-  var pool = FUSE_EXTRA.filter(function(m){ return mods.indexOf(m) < 0; });
-  if(pool.length && mods.length < 4) mods.push(pool[Math.floor(rng()*pool.length)]);
-
-  var dmg = (a.dmg + b.dmg)*0.55*rand(0.92,1.24);
-  var cd = Math.max(5, (a.cd + b.cd)*0.5*rand(0.84,1.14));
-  var cost = Math.max(0, (a.cost + b.cost)*0.5*rand(0.85,1.12));
-  if(unstable){ dmg *= rand(0.58,0.80); cd *= rand(1.14,1.38); cost *= rand(1.05,1.28); }
-  if(premium){ dmg *= rand(1.12,1.34); cd *= rand(0.88,0.97); cost *= rand(0.88,0.99); }
-  var speed = Math.max(a.speed||9, b.speed||9)*rand(0.94,1.1);
-  var r = Math.max(a.r, b.r);
-  var pellets = Math.max(1, Math.round((a.pellets + b.pellets)/2));
-  var pierce = Math.max(a.pierce, b.pierce);
-  var mutation = rng() < 0.16 ? null : FUSE_MUTATION[Math.floor(rng()*FUSE_MUTATION.length)];
-  if(mutation === 'heavy'){ dmg *= 1.28; r *= 1.2; cd *= 1.16; }
-  if(mutation === 'rapid'){ cd *= 0.72; }
-  if(mutation === 'spread'){ pellets += 3; }
-  if(mutation === 'pierce'){ pierce += 2; }
-
+  (arch.addMods||[]).forEach(function(m){ if(mods.indexOf(m) < 0) mods.push(m); });
+  if(tier.id === 'legendary'){
+    var pool = FUSE_EXTRA.filter(function(m){ return mods.indexOf(m) < 0; });
+    if(pool.length && mods.length < 4) mods.push(pool[Math.floor(rng()*pool.length)]);
+  }
+  if(mods.length > 4) mods = mods.slice(0,4);
+  var fusCount = Math.max(a.fusCount||0, b.fusCount||0) + 1;
+  var seed2 = (Math.random()*1e9)|0;
+  var g = genWeaponName(arch, tier, fusCount, seed2, 'fusion');
   return {
-    uid:++weaponUid, bid:-1,
-    name:(unstable?'劣化·':(premium?'精工·':'')) + a.short + '·' + b.short,
-    short:a.short.slice(0,2) + '+' + b.short.slice(0,2),
-    color: rng() < 0.5 ? a.color : b.color, base:base,
+    uid:++weaponUid, bid:-1, name:g.name, short:g.core,
+    color: tier.color || arch.color, base:arch.base, shape:arch.shape,
     cd:Math.round(cd*10)/10, cost:Math.round(cost*10)/10, dmg:Math.round(dmg*10)/10,
     speed:Math.round(speed*10)/10, r:Math.round(r*10)/10, pellets:pellets, pierce:pierce,
-    mods:mods, lvl:Math.max(a.lvl,b.lvl)+1, fused:true, mutation:mutation,
-    fusCount:Math.max(a.fusCount||0, b.fusCount||0)+1, evolved:false, evoTries:0, perfect:false,
-    unstable:unstable, reverted:false
+    mods:mods, lvl:Math.max(a.lvl,b.lvl)+1, fused:true, mutation:null,
+    archetype:arch.id, tier:tier.id, nameSeed:seed2,
+    fusCount:fusCount, evolved:false, evoTries:0, perfect:false,
+    unstable: tier.id==='bad', premium: (tier.id==='good'||tier.id==='legendary'), reverted:false
   };
 }
 function weaponDps(w){ return (w.dmg*(w.pellets||1))/(w.cd/60); }
@@ -4419,7 +4538,8 @@ function serializeWeapon(w){
   return {uid:w.uid, bid:w.bid, name:w.name, short:w.short, color:w.color, base:w.base, shape:w.shape,
     cd:w.cd, cost:w.cost, dmg:w.dmg, speed:w.speed, r:w.r, pellets:w.pellets, pierce:w.pierce,
     mods:w.mods.slice(), lvl:w.lvl, fused:w.fused, mutation:w.mutation, fusCount:w.fusCount||0, evolved:!!w.evolved,
-    evoTries:w.evoTries||0, perfect:!!w.perfect};
+    evoTries:w.evoTries||0, perfect:!!w.perfect,
+    archetype:w.archetype || null, tier:w.tier || null, nameSeed:w.nameSeed || 0};
 }
 function deserializeWeapon(o){
   var w = JSON.parse(JSON.stringify(o));
@@ -4428,6 +4548,7 @@ function deserializeWeapon(o){
   w.evolved = !!w.evolved;
   w.evoTries = w.evoTries || 0;
   w.perfect = !!w.perfect;
+  if(!w.nameSeed) w.nameSeed = ((w.uid||1)*2654435761) >>> 0;
   if(w.uid > weaponUid) weaponUid = w.uid;
   return w;
 }
@@ -4846,14 +4967,15 @@ function clearFusionFx(){
   if(fusionFxTimer){ clearTimeout(fusionFxTimer); fusionFxTimer = 0; }
 }
 function setFusionFx(out, base){
-  var kind = out.reverted ? 'bad' : (out.unstable ? 'bad' : (out.premium ? 'gold' : 'ok'));
-  var tag = out.reverted ? '融合回炉' : (out.unstable ? '融合失败 · 劣化' : (out.premium ? '融合大成功 · 精工' : '融合成功'));
-  fusionFx = {kind:kind, tag:tag, out:out, base:base || null, mode:'fusion'};
+  var tid = out.tier || (out.reverted ? 'catastrophe' : (out.unstable ? 'bad' : (out.premium ? 'good' : 'normal')));
+  var kind = (tid === 'catastrophe' || tid === 'bad') ? 'bad' : (tid === 'legendary' ? 'legend' : (tid === 'good' ? 'gold' : 'ok'));
+  var tagMap = {catastrophe:'共鸣崩解 · 退回原体', bad:'共鸣畸变 · 劣化', normal:'共鸣稳定', good:'共鸣精工 · 强化', legendary:'神铸 · 传说诞生'};
+  fusionFx = {kind:kind, tag:(tagMap[tid] || '融合'), out:out, base:base || null, mode:'fusion', tier:tid};
   if(fusionFxTimer){ clearTimeout(fusionFxTimer); fusionFxTimer = 0; }
 }
 function setEvoFx(before, out, perfect){
-  fusionFx = {kind: perfect ? 'gold' : 'ok', tag: perfect ? '完美进化 · 额外强化' : '武器进化成功',
-    out: out, base: before, mode: 'evo'};
+  fusionFx = {kind: perfect ? 'legend' : 'ok', tag: perfect ? '完美觉醒 · 额外强化' : '武器觉醒成功',
+    out: out, base: before, mode: 'evo', tier: perfect ? 'legendary' : 'good'};
   if(fusionFxTimer){ clearTimeout(fusionFxTimer); fusionFxTimer = 0; }
 }
 function setEvoFailFx(w){
@@ -4878,9 +5000,8 @@ function fusionFxHTML(fx){
     '<div class="fxMods">' + (mods || ('<span style="color:#6e99b2;font-size:12px">' + (fx.mode === 'evo' ? '本次未新增词条 · 属性见下方对比' : '无词条') + '</span>')) + '</div>' +
     cmpRowsHTML(fx.base, o, fx.kind) +
     '<div class="fxNote">' + (fx.mode === 'evo'
-      ? ((fx.kind === 'gold' ? '★ 完美进化 · 伤害与冷却再强化' : (fx.kind === 'gold' ? '' : (fx.kind === 'bad' ? '▲ 进化失败 · 保底共鸣 +12%' : '● 进化完成 · 属性与词条已更新'))))
-      : ((fx.kind === 'bad' ? '▲ ' : (fx.kind === 'gold' ? '★ ' : '● ')) +
-        (o.reverted ? '共鸣崩解 · 退回原体，属性回到融合前' : (o.unstable ? '共鸣失稳 · 数值被压缩，冷却与耗能上升' : (fx.kind === 'gold' ? '共鸣超额 · 伤害与冷却双优化' : '共鸣稳定 · 属性小幅提升'))))) + '</div>' +
+      ? (fx.kind === 'legend' ? '★ 完美觉醒 · 属性与词条全面强化' : '● 觉醒完成 · 属性与词条已更新')
+      : tierNote(fx.tier || o.tier)) + '</div>' +
     '<div class="fxHint">' + (fx.mode === 'evo'
       ? '词条与属性见上方对比 · 卡片不会自动关闭'
       : (o.reverted ? '两把武器已消耗，返还其中一把的原体' : '新武器已放入武器库 · 当前 ' + run.weapons.length + '/10')) + '</div>' +
@@ -4910,9 +5031,10 @@ function fusionOmenHTML(a,b){
   return '<div class="omenScan"></div>' +
     '<div class="omenTitle">共鸣预兆<span>成品与好坏仍是随机</span></div>' +
     '<div class="probBar">' +
-      '<i class="pRevert" style="width:7%"></i><i class="pBad" style="width:17%"></i>' +
-      '<i class="pOk" style="width:56%"></i><i class="pGold" style="width:20%"></i></div>' +
-    '<div class="probLegend">回炉 7% · 劣化 17% · 稳定 56% · 精工 20% · 隐性改造 84%</div>' +
+      '<i class="pRevert" style="width:5%"></i><i class="pBad" style="width:15%"></i>' +
+      '<i class="pOk" style="width:44%"></i><i class="pGold" style="width:27%"></i>' +
+      '<i class="pGold" style="width:9%;opacity:.72"></i></div>' +
+    '<div class="probLegend">崩解 5% · 畸变 15% · 稳定 44% · 精工 27% · 神铸 9%</div>' +
     '<div class="omenGrid">' +
       '<div class="omenItem"><span>伤害</span><b>' + dmgLo + ' – ' + dmgHi + '</b></div>' +
       '<div class="omenItem"><span>冷却</span><b>' + cdLo + ' – ' + cdHi + 'f</b></div>' +
@@ -4923,7 +5045,7 @@ function fusionOmenHTML(a,b){
     '</div>' +
     '<div class="omenMods">已确认继承：' + (modHtml || '<span style="color:#6e99b2">无</span>') +
       '<br>未知词条：<span class="qtag">?</span><span class="qtag">?</span>' +
-      '<br>形态倾向：' + (a.short || a.name) + ' / ' + (b.short || b.name) + ' 二选一</div>' +
+      '<br>可能形态：' + candidateArchetypeLabels(a, b) + '（随机）</div>' +
     '<div class="omenHint">按下「合成」才会揭晓成品与手感差异。</div>';
 }
 
@@ -5003,11 +5125,11 @@ function renderFusion(){
   var ew = curWeapon();
   document.getElementById('evoCost').innerHTML = '废料 <b>' + run.scrap + '</b> · 消耗 ' + evoCost();
   if(ew){
-    var cfg = EVO_MAP[ew.base] || EVO_MAP.bolt;
+    var _ev = evoInfo(ew);
     if(canEvolve(ew)){
       var ch = evoChance(ew), pc = evoPerfectChance(ew);
       document.getElementById('evoBox').innerHTML =
-        '融合次数 ' + (ew.fusCount||0) + ' · 目标 <b style="color:' + cfg.color + '">' + cfg.n + '</b><br>' +
+        '融合次数 ' + (ew.fusCount||0) + ' · 觉醒 <b style="color:' + _ev.color + '">' + _ev.n + '</b><br>' +
         '成功率 <b style="color:' + (ch >= 100 ? '#7dffb0' : '#ffd166') + '">' + ch + '%</b>' +
         ' · 完美进化 <b style="color:#ffd166">' + pc + '%</b>' +
         (ew.evoTries ? (' · 已失败 ' + ew.evoTries + ' 次') : '') + '<br>' +
@@ -5055,13 +5177,13 @@ function evolveWeapon(forceRoll, forcePerfect){
   if(run.scrap < cost){ toast('废料不足 · 需要 ' + cost); SFX.empty(); return; }
 
   var chance = evoChance(w), pchance = evoPerfectChance(w);
-  var roll = (typeof forceRoll === 'number') ? forceRoll : Math.random() * 100;
+  var roll = (typeof forceRoll === 'number') ? forceRoll : Math.random()*100;
   if(roll >= chance){
-    var refund = Math.floor(cost * 0.5);
+    var refund = Math.floor(cost*0.5);
     run.scrap -= cost - refund;
-    w.evoTries = (w.evoTries || 0) + 1;
+    w.evoTries = (w.evoTries||0) + 1;
     setEvoFailFx(w);
-    toast('进化失败 · 共鸣 +12% · 下次 ' + evoChance(w) + '%（退还 ' + refund + ' 废料）');
+    toast('觉醒失败 · 共鸣 +12% · 下次 ' + evoChance(w) + '%（退还 ' + refund + ' 废料）');
     SFX.empty();
     renderFusion();
     return;
@@ -5069,34 +5191,31 @@ function evolveWeapon(forceRoll, forcePerfect){
 
   var before = {dmg:w.dmg, cd:w.cd, cost:w.cost, dps:weaponDps(w), pellets:w.pellets,
     pierce:w.pierce, mods:(w.mods||[]).slice()};
-  var cfg = EVO_MAP[w.base] || EVO_MAP.bolt;
-  var perfect = (typeof forcePerfect === 'boolean') ? forcePerfect : (Math.random() * 100 < pchance);
-  w.short = cfg.short;
-  w.dmg = Math.round(w.dmg * cfg.dmg * 10)/10;
-  w.cd = Math.max(4, Math.round(w.cd * cfg.cd * 10)/10);
-  w.pellets += cfg.pellets || 0;
-  w.pierce += cfg.pierce || 0;
-  w.r += cfg.r || 0;
-  if(cfg.mod && w.mods.indexOf(cfg.mod) < 0 && w.mods.length < 4) w.mods.push(cfg.mod);
-  if(perfect){
-    w.dmg = Math.round(w.dmg * 1.15 * 10)/10;
-    w.cd = Math.max(4, Math.round(w.cd * 0.95 * 10)/10);
-    w.name = '完美·' + cfg.n;
-    w.color = '#ffd166';
-    w.perfect = true;
-  } else {
-    w.name = '进化·' + cfg.n;
-    w.color = cfg.color;
-  }
+  var arch = archOf(w);
+  var info = evoInfo(w);
+  var perfect = (typeof forcePerfect === 'boolean') ? forcePerfect : (Math.random()*100 < pchance);
+  w.dmg = Math.round(w.dmg * 1.28 * (perfect?1.15:1) * 10)/10;
+  w.cd = Math.max(4, Math.round(w.cd * (perfect?0.86:0.90) * 10)/10);
+  w.cost = Math.round((w.cost||0) * 0.95 * 10)/10;
+  w.pellets += (arch.pellets ? 1 : 0);
+  w.pierce += (arch.pierce ? 1 : 0);
+  w.r += 1;
+  (arch.addMods||[]).forEach(function(m){ if(w.mods.indexOf(m) < 0 && w.mods.length < 4) w.mods.push(m); });
+  w.name = info.n;
+  w.short = info.core;
+  w.color = perfect ? '#ffd166' : info.color;
+  w.archetype = arch.id;
   w.evolved = true;
   w.evoTries = 0;
+  w.perfect = perfect;
+  w.tier = perfect ? 'legendary' : 'good';
   if(perfect) profile.perfectEvolves = (profile.perfectEvolves||0) + 1;
   checkAchievements();
   run.scrap -= cost;
   SFX.forge();
   if(perfect){ shake = Math.max(shake, 12); flashScreen = Math.max(flashScreen, 18); }
   setEvoFx(before, w, perfect);
-  toast((perfect ? '完美进化！' : '武器进化 · ') + w.name);
+  toast((perfect ? '完美觉醒！' : '武器觉醒 · ') + w.name);
   renderFusion();
 }
 function reforgeCost(){ return 30 + levelIndex*4; }
@@ -8321,6 +8440,25 @@ if(tutorialBtn) tutorialBtn.addEventListener('click', function(){ openTutorial(f
 
 /* ---------- v2.3 首页更新日志 ---------- */
 var VERSION_LOG = [
+  {v:'v2.10', d:'2026-12-06', items:[
+    '全局隐藏滚动条：机库中栏、整页滚动、背包与属性列表不再出现浅色白条',
+    '滚动能力保留，滚轮 / 触摸拖动照常',
+    '版本动态面板同步去掉细滚动条，改用边缘渐隐提示']},
+  {v:'v2.9', d:'2026-12-06', items:[
+    '首页新增常驻「版本动态」面板，更新日志不用点开就能看到',
+    '按版本分组展示改动，最新版本带「最新」标记，面板内部可滚动',
+    '移除「更新日志 ▾」折叠按钮，标题栏直接显示当前版本号']},
+  {v:'v2.8', d:'2026-12-06', items:[
+    '机库按舞台缩放比自动切换三栏 / 双栏 / 单栏，窄屏不再挤压重叠',
+    '窄屏内容超高改为整页滚动，标题与可用点数滚动时固定可见',
+    '属性加点行重排：进度条自适应，「+」按钮完整可见可点击',
+    '中栏可独立滚动，技能模块与属性加点不再被裁掉']},
+  {v:'v2.7', d:'2026-12-06', items:[
+    '融合重制：13 种融合原型，组合不同、手感各异',
+    '结果五档随机：崩解 / 畸变 / 稳定 / 精工 / 神铸，有惊喜也有悲剧',
+    '名字改为科幻生成：不再拼接基础武器名，随原型与融合代数变化',
+    '进化改为觉醒，同样生成新的科幻名并继续强化',
+    '合成前预兆显示五档概率与可能形态']},
   {v:'v2.6', d:'2026-12-06', items:[
     '移除没用的「下」虚拟键，下跳改为摇杆向下 + 跳跃',
     '射击角度跟随摇杆方向：上推向上打、斜推斜向打，能打到空中的敌人',
@@ -8357,23 +8495,23 @@ function renderVerLog(){
   var host = document.getElementById('verLog');
   if(!host) return;
   var h = '';
-  VERSION_LOG.forEach(function(e){
-    h += '<div class="vEntry"><div class="vHead">' + e.v + '<span class="vDate">' + e.d + '</span></div><ul>';
+  VERSION_LOG.forEach(function(e, i){
+    h += '<div class="vEntry' + (i === 0 ? ' latest' : '') + '"><div class="vHead">' +
+      '<span class="vTag">' + e.v + '</span>' +
+      (i === 0 ? '<span class="vNew">最新</span>' : '') +
+      '<span class="vDate">' + e.d + '</span></div><ul>';
     e.items.forEach(function(it){ h += '<li>' + it + '</li>'; });
     h += '</ul></div>';
   });
   host.innerHTML = h;
+  host.scrollTop = 0;
+  var cur = document.getElementById('logCur');
+  if(cur) cur.textContent = VERSION_LOG[0].v;
+  var cnt = document.getElementById('logCount');
+  if(cnt) cnt.textContent = VERSION_LOG.length;
+  var tlVer = document.getElementById('tlVer');
+  if(tlVer) tlVer.textContent = VERSION_LOG[0].v;
 }
-function toggleVerLog(){
-  var p = document.getElementById('verLog'), b = document.getElementById('verLogBtn');
-  if(!p || !b) return;
-  var open = p.classList.toggle('open');
-  b.classList.toggle('open', open);
-  p.setAttribute('aria-hidden', open ? 'false' : 'true');
-  var car = b.querySelector('.caret');
-  if(car) car.textContent = open ? '▴' : '▾';
-}
-document.getElementById('verLogBtn').addEventListener('click', toggleVerLog);
 renderVerLog();
 
 buildLevelGrid();

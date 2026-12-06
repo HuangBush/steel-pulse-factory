@@ -174,7 +174,7 @@ pump(4);
 check('摇杆与开火未抛异常', S.errorCount() === 0, 'errors=' + S.errorCount());
 
 /* ---------- 暂停 / 继续 ---------- */
-tap(918, 44, 4);
+tap(916, 152, 4);
 pump(4);
 check('点暂停进入暂停面板', S.shownScreen() === 'pauseScreen');
 
@@ -183,7 +183,7 @@ pump(6);
 check('点「继续游戏」回到战斗', S.shownScreen() === null && S.bodyHas('play'));
 
 /* ---------- 再暂停 → 回到标题 ---------- */
-tap(918, 44, 6);
+tap(916, 152, 6);
 pump(3);
 tap(480, 376, 7);
 pump(6);
