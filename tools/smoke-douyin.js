@@ -62,6 +62,34 @@ function makeCanvas() {
 ctx.canvas = canvas;
 
 /* ---------- 假 tt ---------- */
+function fakeParam(v) {
+  return {
+    value: v,
+    setValueAtTime() { }, linearRampToValueAtTime() { }, exponentialRampToValueAtTime() { },
+    setTargetAtTime() { }, cancelScheduledValues() { }
+  };
+}
+function fakeNode() {
+  return {
+    connect(t) { return t; }, disconnect() { }, start() { }, stop() { },
+    gain: fakeParam(1), frequency: fakeParam(440), Q: fakeParam(1), detune: fakeParam(0),
+    playbackRate: fakeParam(1), buffer: null, loop: false, type: ''
+  };
+}
+// 故意不实现 createDynamicsCompressor / createDelay，模拟抖音真机缺失节点的情况
+const fakeAC = {
+  currentTime: 0,
+  sampleRate: 44100,
+  state: 'running',
+  destination: fakeNode(),
+  createGain: () => fakeNode(),
+  createOscillator: () => fakeNode(),
+  createBufferSource: () => fakeNode(),
+  createBiquadFilter: () => fakeNode(),
+  createBuffer: (ch, len, rate) => ({ length: len, sampleRate: rate, getChannelData: () => new Float32Array(len) }),
+  resume() { }
+};
+
 const store = new Map();
 const handlers = {};
 const tt = {
@@ -74,6 +102,7 @@ const tt = {
   getStorageSync: (k) => (store.has(k) ? store.get(k) : ''),
   setStorageSync: (k, v) => { store.set(k, String(v)); },
   removeStorageSync: (k) => { store.delete(k); },
+  getAudioContext: () => fakeAC,
   onTouchStart: (f) => { handlers.start = f; },
   onTouchMove: (f) => { handlers.move = f; },
   onTouchEnd: (f) => { handlers.end = f; },

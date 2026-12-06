@@ -265,14 +265,94 @@ var SP_SHIM = (function () {
   // 音频不要在加载阶段就碰：真机上提前创建 AudioContext 可能直接把整个游戏拉挂。
   // 这里给 window.AudioContext 挂一个惰性 getter，引擎每次 ensure() 读取时再按需创建。
   var audioCtor;
+
+  function dummyParam(v) {
+    return {
+      value: v == null ? 0 : v,
+      setValueAtTime: function () { return this; },
+      linearRampToValueAtTime: function () { return this; },
+      exponentialRampToValueAtTime: function () { return this; },
+      setTargetAtTime: function () { return this; },
+      cancelScheduledValues: function () { return this; }
+    };
+  }
+
+  // 真机缺少某个音频节点时，用「真实 GainNode + 哑参数」顶替：
+  // 这样 connect 仍然走原生图，只是该节点的效果被旁路，不会抛异常也不会完全没声。
+  function fallbackNode(a) {
+    var node = null;
+    try { if (a && typeof a.createGain === 'function') node = a.createGain(); } catch (e) { node = null; }
+    if (!node) {
+      node = {
+        connect: function (t) { return t; },
+        disconnect: function () { },
+        gain: dummyParam(1)
+      };
+    }
+    if (!node.frequency) node.frequency = dummyParam(440);
+    if (!node.detune) node.detune = dummyParam(0);
+    if (!node.Q) node.Q = dummyParam(1);
+    if (!node.threshold) node.threshold = dummyParam(-24);
+    if (!node.knee) node.knee = dummyParam(30);
+    if (!node.ratio) node.ratio = dummyParam(12);
+    if (!node.attack) node.attack = dummyParam(0.003);
+    if (!node.release) node.release = dummyParam(0.25);
+    if (!node.delayTime) node.delayTime = dummyParam(0);
+    if (!node.playbackRate) node.playbackRate = dummyParam(1);
+    node.buffer = null;
+    node.loop = false;
+    node.type = '';
+    if (!node.start) node.start = function () { };
+    if (!node.stop) node.stop = function () { };
+    return node;
+  }
+
+  // 抖音真机的 WebAudio 只实现了部分节点（例如缺 createDynamicsCompressor），
+  // 这里包一层：有原生实现就用原生，没有就用等价替代，保证引擎的音频初始化链路不炸。
+  function compatAudio(a) {
+    var f = {
+      destination: null,
+      resume: function () { try { if (a && a.resume) a.resume(); } catch (e) { } },
+      suspend: function () { try { if (a && a.suspend) a.suspend(); } catch (e) { } }
+    };
+    Object.defineProperty(f, 'currentTime', {
+      get: function () { try { return (a && a.currentTime) || 0; } catch (e) { return 0; } }
+    });
+    Object.defineProperty(f, 'sampleRate', {
+      get: function () { try { return (a && a.sampleRate) || 44100; } catch (e) { return 44100; } }
+    });
+    Object.defineProperty(f, 'state', {
+      get: function () { try { return (a && a.state) || 'running'; } catch (e) { return 'running'; } }
+    });
+    ['createGain', 'createOscillator', 'createBufferSource', 'createBiquadFilter',
+      'createDynamicsCompressor', 'createDelay'].forEach(function (k) {
+        f[k] = function (arg) {
+          try {
+            if (a && typeof a[k] === 'function') return a[k](arg);
+          } catch (e) { }
+          return fallbackNode(a);
+        };
+      });
+    f.createBuffer = function (ch, len, rate) {
+      try {
+        if (a && typeof a.createBuffer === 'function') return a.createBuffer(ch, len, rate);
+      } catch (e) { }
+      var n = Math.max(1, len | 0);
+      var data = new Float32Array(n);
+      return { length: n, sampleRate: rate || 44100, getChannelData: function () { return data; } };
+    };
+    try { f.destination = (a && a.destination) || fallbackNode(a); } catch (e) { f.destination = fallbackNode(a); }
+    return f;
+  }
+
   function getAudioCtor() {
     if (audioCtor !== undefined) return audioCtor;
     audioCtor = null;
     if (ENV && ENV.getAudioContext) {
       try {
         var a = ENV.getAudioContext();
-        if (a && typeof a.createGain === 'function' && typeof a.createOscillator === 'function') {
-          audioCtor = function () { return a; };
+        if (a && typeof a.createGain === 'function') {
+          audioCtor = function () { return compatAudio(a); };
         }
       } catch (e) { audioCtor = null; }
     } else if (typeof AudioContext !== 'undefined' && AudioContext) {
