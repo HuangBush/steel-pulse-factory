@@ -1,0 +1,11 @@
+{
+  "appid": "tt0000000000000000",
+  "projectname": "steel-pulse-douyin",
+  "compileType": "game",
+  "setting": {
+    "es6": true,
+    "minified": false,
+    "urlCheck": false
+  },
+  "libVersion": "3.0.0"
+}
