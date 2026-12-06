@@ -1,24 +1,27 @@
 'use strict';
 /**
  * 《钢铁脉冲》宣传片流水线 · 轨道 B 后期合成
- * 把 OBS 实机素材 + TTS 旁白合成成成片：精剪（去头去尾 / 追加片尾卡）+ 混音 + 字幕。
+ * 把 OBS 实机素材 + TTS 旁白合成成成片：精剪（多片段裁切 / 去头去尾 / 追加片尾卡）+ 混音 + 字幕 + 片尾 CTA 板。
  *
  * 用法：
- *   node tools/capture/mux-vo.js --script tools/capture/voiceover-obs.json \
+ *   node tools/capture/mux-vo.js --script tools/capture/voiceover-short.json \
  *        --source ".tmp/capture/obs/2026-12-06 20-57-42.mkv" \
- *        --out ".tmp/capture/obs/steel-pulse-vo.mp4"
+ *        --out ".tmp/capture/obs/steel-pulse-short.mp4"
  *
  * 参数：
- *   --script    旁白剧本 JSON（narration 数组，t = 成片时间轴秒数）
- *   --source    OBS 原始素材（mkv）
- *   --out       输出 mp4
- *   --voice-dir 逐行 mp3 目录（默认 .tmp/capture/voice-obs）
- *   --head      剪掉片头秒数（默认 1.6，剪掉 OBS 自录屏）
- *   --tail      剪到第几秒（默认 272.2，剪掉 Alt+Tab 段）
- *   --title     追加到结尾的片尾卡片段 "start:end"（默认 1.6:5.0）
- *   --bg        游戏原声音量（默认 0.30）
- *   --srt       额外输出字幕文件路径
- *   --dry       只算时间轴与检查压音，不调用 ffmpeg
+ *   --script      旁白剧本 JSON（narration 数组，t = 成片时间轴秒数）
+ *   --source      OBS 原始素材（mkv）
+ *   --out         输出 mp4
+ *   --voice-dir   逐行 mp3 目录（默认按剧本名推导：.tmp/capture/voice-<剧本名>）
+ *   --segments    多片段剪辑 "起:止,起:止,..."（源素材时间码，依次裁切拼接）；给了就用它，忽略 head/tail/title
+ *   --head        剪掉片头秒数（默认 1.6）
+ *   --tail        剪到第几秒（默认 272.2）
+ *   --title       追加到结尾的片尾卡片段 "start:end"（默认 1.6:5.0）
+ *   --bg          游戏原声音量（默认 0.30）
+ *   --endcard     片尾 CTA 文字 "第一行|第二行"；给了就在最后 3.6 秒烧进去
+ *   --font        drawtext 字体文件（默认 C:\Windows\Fonts\msyh.ttc）
+ *   --srt         额外输出字幕文件路径
+ *   --dry         只算时间轴与检查压音，不调用 ffmpeg
  */
 const fs = require('fs');
 const path = require('path');
@@ -45,16 +48,23 @@ function srtTime(sec) {
   return p(h) + ':' + p(m) + ':' + p(s) + ',' + p(u, 3);
 }
 
+/** ffmpeg 滤镜里的文本要转义 : ' \ */
+function escText(s) {
+  return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/:/g, '\\:');
+}
+
 async function main() {
   const a = parseArgs(process.argv);
   const scriptFile = a.script || 'tools/capture/voiceover-obs.json';
   const src = a.source;
   const out = a.out || '.tmp/capture/obs/steel-pulse-vo.mp4';
-  const voiceDir = a['voice-dir'] || '.tmp/capture/voice-obs';
+  const scriptName = path.basename(scriptFile, path.extname(scriptFile));
+  const voiceDir = a['voice-dir'] || path.join('.tmp/capture', 'voice-' + scriptName.replace(/^voiceover-/, ''));
   const head = a.head !== undefined ? parseFloat(a.head) : 1.6;
   const tail = a.tail !== undefined ? parseFloat(a.tail) : 272.2;
   const title = a.title !== undefined && a.title !== '0' ? a.title : '1.6:5.0';
   const bgVol = a.bg !== undefined ? parseFloat(a.bg) : 0.30;
+  const fontFile = a.font || 'C:\\Windows\\Fonts\\msyh.ttc';
 
   if (!src) throw new Error('缺少 --source');
   const data = JSON.parse(fs.readFileSync(scriptFile, 'utf8'));
@@ -64,6 +74,26 @@ async function main() {
   const ff = L.findBinary('ffmpeg');
   const fp = L.findBinary('ffprobe');
   const srcDur = L.probeDuration(fp, src);
+
+  /* ---------- 片段表 ---------- */
+  let segs = [];
+  const segSrc = a.segments || (data.segments ? data.segments.join(',') : '');
+  if (segSrc) {
+    segs = String(segSrc).split(',').map(s => s.trim().split(':').map(Number));
+  } else {
+    segs.push([head, tail]);
+    if (title !== '0') {
+      const t = title.split(':').map(Number);
+      segs.push([t[0], t[1]]);
+    }
+  }
+  let outDur = 0;
+  console.log('--- 片段表（源素材时间码 → 成片时间码）---');
+  for (const s of segs) {
+    console.log('  ' + s[0].toFixed(2).padStart(7) + ' → ' + s[1].toFixed(2).padStart(7) +
+      '   输出 ' + outDur.toFixed(2).padStart(7) + ' → ' + (outDur + (s[1] - s[0])).toFixed(2));
+    outDur += s[1] - s[0];
+  }
 
   /* ---------- 量每行旁白时长，检查压音 ---------- */
   const lines = narration.map(n => {
@@ -89,10 +119,10 @@ async function main() {
     prevEnd = Math.max(prevEnd, l.end);
     total += l.dur;
   }
-  const outDur = (tail - head) + (title !== '0' ? (parseFloat(title.split(':')[1]) - parseFloat(title.split(':')[0])) : 0);
   console.log('旁白总长 ' + total.toFixed(1) + 's / 成片 ' + outDur.toFixed(1) + 's = ' + Math.round(total / outDur * 100) + '%');
   console.log('压音 ' + overlaps + ' 处' + (overlaps ? '  <<< 需要挪时间码' : ''));
   if (overlaps) throw new Error('存在压音，先修时间码再合成');
+  if (prevEnd > outDur) console.log('  注意：最后一句结束于 ' + prevEnd.toFixed(2) + 's，超出成片 ' + outDur.toFixed(2) + 's');
 
   /* ---------- 字幕 ---------- */
   if (a.srt) {
@@ -109,20 +139,39 @@ async function main() {
   /* ---------- 拼 filter_complex ---------- */
   const inArgs = [];
   const fc = [];
-  const tSeg = title !== '0' ? title.split(':').map(Number) : null;
-
-  fc.push('[0:v]trim=start=' + head + ':end=' + tail + ',setpts=PTS-STARTPTS[v1]');
-  fc.push('[0:a]atrim=start=' + head + ':end=' + tail + ',asetpts=PTS-STARTPTS[b1]');
-  if (tSeg) {
-    fc.push('[0:v]trim=start=' + tSeg[0] + ':end=' + tSeg[1] + ',setpts=PTS-STARTPTS[v2]');
-    fc.push('[0:a]atrim=start=' + tSeg[0] + ':end=' + tSeg[1] + ',asetpts=PTS-STARTPTS[b2]');
-    fc.push('[v1][v2]concat=n=2:v=1:a=0[vcat]');
-    fc.push('[b1][b2]concat=n=2:v=0:a=1[bcat]');
-  } else {
-    fc.push('[v1]null[vcat]');
-    fc.push('[b1]anull[bcat]');
-  }
+  const vSeg = [];
+  const bSeg = [];
+  segs.forEach((s, i) => {
+    fc.push('[0:v]trim=start=' + s[0] + ':end=' + s[1] + ',setpts=PTS-STARTPTS[v' + i + ']');
+    fc.push('[0:a]atrim=start=' + s[0] + ':end=' + s[1] + ',asetpts=PTS-STARTPTS[b' + i + ']');
+    vSeg.push('[v' + i + ']');
+    bSeg.push('[b' + i + ']');
+  });
+  fc.push(vSeg.join('') + 'concat=n=' + segs.length + ':v=1:a=0[vcat]');
+  fc.push(bSeg.join('') + 'concat=n=' + segs.length + ':v=0:a=1[bcat]');
   fc.push('[bcat]volume=' + bgVol + '[bg]');
+
+  /* ---------- 片尾 CTA 板 ---------- */
+  let vLabel = '[vcat]';
+  if (a.endcard) {
+    const lines2 = String(a.endcard).split('|');
+    const lastLen = segs[segs.length - 1][1] - segs[segs.length - 1][0];
+    const st = Math.max(0, outDur - lastLen);
+    const ff2 = fontFile.replace(/\\/g, '/').replace(/:/g, '\\:');
+    const sizes = [58, 34, 26];
+    const colors = ['0xFFD166', '0xE8F4FF', '0x8FB8D0'];
+    const ys = ['h-250', 'h-160', 'h-100'];
+    const draw = [];
+    lines2.forEach((txt, i) => {
+      draw.push("drawtext=fontfile='" + ff2 + "':text='" + escText(txt) + "':x=(w-text_w)/2:y=" + (ys[i] || ys[2]) +
+        ':fontsize=' + (sizes[i] || sizes[2]) + ':fontcolor=' + (colors[i] || colors[2]) +
+        ':box=1:boxcolor=0x000000@0.55:boxborderw=16' +
+        ":enable='between(t," + st.toFixed(2) + ',' + outDur.toFixed(2) + ")'");
+    });
+    fc.push('[vcat]' + draw.join(',') + '[vcard]');
+    vLabel = '[vcard]';
+    console.log('片尾 CTA 板：' + lines2.join(' / ') + '（' + st.toFixed(1) + 's 起）');
+  }
 
   const voLabels = [];
   lines.forEach((l, i) => {
@@ -133,12 +182,11 @@ async function main() {
     voLabels.push('[a' + idx + ']');
   });
   fc.push(voLabels.join('') + 'amix=inputs=' + lines.length + ':duration=longest:normalize=0[vo]');
-  fc.push('[bg][vo]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=disabled,afade=t=out:st=' + (outDur - 2).toFixed(2) + ':d=2[aout]');
-  fc.push('[vcat]fade=t=out:st=' + (outDur - 2).toFixed(2) + ':d=2[vout]');
+  fc.push('[bg][vo]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=disabled[aout]');
 
   const args = ['-y', '-i', src].concat(inArgs).concat([
     '-filter_complex', fc.join(';'),
-    '-map', '[vout]', '-map', '[aout]',
+    '-map', vLabel, '-map', '[aout]',
     '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '60',
     '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
     '-movflags', '+faststart',

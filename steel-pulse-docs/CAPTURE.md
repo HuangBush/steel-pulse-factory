@@ -230,12 +230,23 @@ node tools/capture/mux-vo.js --script tools/capture/voiceover-obs.json \
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `--head` | `1.6` | 剪掉片头秒数（OBS 自录屏入镜） |
+| `--segments` | 取剧本 JSON 的 `segments` | 多片段剪辑 `"起:止,起:止,..."`（源素材时间码，依次裁切拼接），用于短版 |
+| `--head` | `1.6` | 剪掉片头秒数（OBS 自录屏入镜）；给了 `--segments` 就忽略 |
 | `--tail` | `272.2` | 剪到第几秒（之后是 Alt+Tab / OBS 预览框 / 黑屏） |
 | `--title` | `1.6:5.0` | 追加到结尾的片尾卡片段；传 `0` 表示不追加 |
+| `--endcard` | 无 | 片尾 CTA 烧字 `"第一行\|第二行\|第三行"`；自动从最后一段起始处开始显示 |
 | `--bg` | `0.30` | 游戏原声音量（人声始终为 1.0） |
-| `--voice-dir` | `.tmp/capture/voice-obs` | 逐行 mp3 目录 |
+| `--voice-dir` | 按剧本名推导 | 逐行 mp3 目录 |
 | `--dry` | — | 只做时间轴与压音检查，不调用 ffmpeg |
+
+### 两个成片
+
+| 剧本 | 用途 | 成片 |
+| --- | --- | --- |
+| `voiceover-short.json` | **短视频主线**，51.4s / Passion 音色 +32% | `steel-pulse-short.mp4` |
+| `voiceover-obs.json` | 长版，274.0s / 素材全貌 | `steel-pulse-vo.mp4` |
+
+文案稿、逐句朗读版、片段对照表见 `steel-pulse-docs/VOICEOVER.md`。
 
 > **时间码约定**：剧本 JSON 里 `narration[].t` 是**成片时间轴**秒数（已扣掉 `--head`）。
 > 对回原始 mkv 用 `原文件时间 = t + head`。
